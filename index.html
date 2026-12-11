@@ -246,10 +246,11 @@
 <main id="spielleiter" class="platte" hidden>
   <header>
     <h1>Spielleiter</h1>
-    <p>Stellt ein, wie hart getrunken wird. Gilt für alle.</p>
+    <p>Was du hier einstellst, gilt für alle in der Lobby.</p>
   </header>
-  <section aria-label="Härtegrad">
-    <div id="l-stufen" class="stufen"></div>
+  <section aria-labelledby="l-stufen-titel">
+    <h2 id="l-stufen-titel">Härtegrad</h2>
+    <div id="l-stufen" class="stufen" role="group" aria-labelledby="l-stufen-titel"></div>
     <p id="l-status" class="fehler" role="alert"></p>
     <p class="klein">Nach zwölf Stunden gilt wieder normal.</p>
   </section>
@@ -271,33 +272,35 @@
 </nav>
 
 <main id="lobby" class="platte" hidden>
-  <header>
-    <h1>Lobby</h1>
-    <p>Jede Runde spielt in ihrer eigenen Lobby.</p>
+  <header class="kopf">
+    <h1>Davids Bierpong</h1>
+    <p>Wer getroffen wird, scannt den Becher und zieht eine Karte.</p>
   </header>
   <section aria-labelledby="lo-bei-titel">
-    <h2 id="lo-bei-titel">Beitreten</h2>
-    <button id="lo-scan" class="knopf" type="button">Lobby-Code scannen</button>
+    <h2 id="lo-bei-titel">Lobby-Code</h2>
     <form id="lo-form">
-      <label for="lo-code">Oder Code eintippen</label>
-      <div class="zeile">
-        <input id="lo-code" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="lo-fehler">
-        <button class="knopf leise">Beitreten</button>
+      <!-- Das Feld liegt unsichtbar über sechs Bechern, die zeigen, was drinsteht -->
+      <div class="code">
+        <input id="lo-code" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-labelledby="lo-bei-titel" aria-describedby="lo-fehler">
+        <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
       </div>
       <p id="lo-fehler" class="fehler" role="alert"></p>
+      <button class="knopf">Beitreten</button>
     </form>
+    <button id="lo-scan" class="knopf leise" type="button">Code scannen</button>
   </section>
   <section aria-labelledby="lo-neu-titel">
     <h2 id="lo-neu-titel">Neue Lobby</h2>
-    <p>Du bekommst einen Code zum Weitergeben.</p>
+    <p>Du wirst Spielleiter und lädst die anderen ein.</p>
     <button id="lo-neu" class="knopf leise" type="button">Lobby erstellen</button>
   </section>
 </main>
 
 <dialog id="einladen" class="scanner" aria-labelledby="e-titel">
-  <h2 id="e-titel">Lobby <span id="e-code"></span></h2>
+  <h2 id="e-titel">Lobby-Code</h2>
+  <div id="e-code" class="code" role="img"></div>
   <div id="e-qr" class="qr"></div>
-  <p>Scannen oder Code eintippen, dann ist man dabei.</p>
+  <p>Scannen oder Code eintippen.</p>
   <p class="nur-leiter">Du bist Spielleiter. Teams, Turnier und Härtegrad stellst nur du ein.</p>
   <form method="dialog"><button class="knopf" autofocus>Fertig</button></form>
   <button id="e-raus" class="knopf text" type="button">Lobby verlassen</button>

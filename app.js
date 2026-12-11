@@ -274,6 +274,14 @@ try { if (lobby && sessionStorage.getItem("bierpong-einladen")) { sessionStorage
 function lobbyStarten() {
   const beitreten = code => { lobbySetzen(code); location.reload(); }; // dieselbe Adresse noch einmal, jetzt mit Lobby
   $("lo-scan").onclick = () => scannerOeffnen(true);
+  // Sechs Becher zeigen, was im unsichtbaren Feld steht. Der nächste freie ist markiert.
+  const becher = [...document.querySelectorAll("#lo-form .code span")];
+  const fuellen = () => {
+    const zeichen = [...$("lo-code").value.trim()];
+    becher.forEach((b, i) => { b.textContent = zeichen[i] ?? ""; b.classList.toggle("dran", i === Math.min(zeichen.length, becher.length - 1)); });
+  };
+  $("lo-code").oninput = () => { $("lo-fehler").textContent = ""; fuellen(); };
+  fuellen();
   $("lo-form").onsubmit = e => {
     e.preventDefault();
     const code = gueltigeLobby($("lo-code").value);
@@ -291,7 +299,8 @@ function lobbyStarten() {
 }
 // Der Code zum Weitergeben: als QR-Code für die Kamera und in Buchstaben zum Abtippen
 async function einladen() {
-  $("e-code").textContent = lobby;
+  $("e-code").replaceChildren(...[...lobby].map(zeichen => el("span", {}, zeichen)));
+  $("e-code").ariaLabel = [...lobby].join(" "); // einzeln, damit Vorleseprogramme buchstabieren
   $("e-qr").replaceChildren();
   $("einladen").showModal();
   try {

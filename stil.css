@@ -488,10 +488,20 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 /* Der Lobby-Code zum Weitergeben: groß genug, um ihn über den Tisch zu scannen */
 .qr { margin-bottom: 1rem; }
 .qr svg { display: block; width: 100%; height: auto; border-radius: .75rem; }
-#e-code { letter-spacing: .08em; }
-#einladen form { margin-bottom: .5rem; }
-#lo-form { margin-top: 1.25rem; }
-#lo-code { text-transform: uppercase; letter-spacing: .12em; }
+.qr svg { width: min(88%, 40dvh); margin-inline: auto; } /* schmaler als die Becher darüber, und auf kleinen Handys bleibt „Fertig“ ohne Scrollen im Bild */
+#einladen h2 { margin-bottom: .75rem; }
+#einladen form { margin-bottom: 1.25rem; } /* „Lobby verlassen“ steht mit Abstand unter „Fertig“ */
+/* Der Lobby-Code: sechs Becher von oben, einer je Zeichen. Im Einladen-Fenster zum Ablesen, an der Tür zum Füllen. */
+.code { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: .5rem; margin-bottom: 1rem; }
+.code span { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: var(--platte-tief); box-shadow: inset 0 0 0 3px var(--weiss); font: 800 min(1.625rem, 6.5vw)/1 var(--kopf); font-stretch: 75%; text-transform: uppercase; }
+.code span:not(:empty) { background: var(--weiss); color: var(--tinte); }
+.code input { position: absolute; inset: 0; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; font-size: 1rem; } /* 1rem: darunter zoomt das iPhone beim Antippen */
+.code .dran { box-shadow: inset 0 0 0 3px var(--ball); } /* hier kommt das nächste Zeichen hin: zeigt auch, dass man tippen kann */
+.code:focus-within .dran { box-shadow: inset 0 0 0 3px var(--ball), 0 0 0 3px var(--ball); } /* ersetzt den Fokusrahmen des unsichtbaren Felds */
+#lo-form { margin-bottom: .75rem; }
+#lobby .kopf { padding-bottom: 1.5rem; }
+/* An der Tür führt die Leiste nirgends hin */
+body:has(#lobby:not([hidden])) .leiste { display: none; }
 
 /* ---------- Widmung: ein Ball fällt auf die Platte ---------- */
 .gruss-ball {
