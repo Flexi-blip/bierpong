@@ -560,7 +560,9 @@ function turnierStarten() {
   });
 
   // Der Plan liegt oft offen auf dem Tisch: Bildschirm anlassen, solange die Seite sichtbar ist.
-  const wachBleiben = () => navigator.wakeLock?.request("screen").catch(() => {});
+  // shortcut: nicht in der installierten iPhone-App. Dort saß die Leiste nur auf dieser Seite zu hoch, und nur diese Seite
+  // hält den Bildschirm an (Verdacht, ungeprüft). Wieder für alle einschalten, wenn die Leiste dort auch ohne zu hoch sitzt.
+  const wachBleiben = () => !navigator.standalone && navigator.wakeLock?.request("screen").catch(() => {});
   wachBleiben();
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && wachBleiben());
 
