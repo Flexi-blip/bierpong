@@ -34,6 +34,7 @@
   </header>
 
   <section class="wurf" aria-labelledby="h-becher">
+    <button id="mischen" class="knopf leise" type="button">Becher mischen</button>
     <div id="feld" class="feld">
       <div id="rack" class="rack"></div>
       <i id="linie" class="mittellinie"></i>
@@ -110,8 +111,12 @@
 
 <main id="wetten" class="platte" hidden>
   <header>
-    <h1>Wettbüro</h1>
+    <h1 id="w-titel">Wettbüro</h1>
     <p>Für alle, die gerade nicht werfen.</p>
+    <div id="w-reiter" class="stufen zwei" role="group" aria-label="Bereich">
+      <button class="team" type="button" data-zu="wetten">Wetten</button>
+      <button class="team" type="button" data-zu="casino">Casino</button>
+    </div>
   </header>
   <form id="w-form">
     <label for="w-name">Wer wettet auf diesem Handy?</label>
@@ -121,8 +126,8 @@
     </div>
     <p id="w-fehler" class="fehler" role="alert"></p>
   </form>
-  <section aria-labelledby="c-titel">
-    <h2 id="c-titel">Casino</h2>
+  <section data-reiter="casino" aria-labelledby="c-titel" hidden>
+    <h2 id="c-titel">Roulette</h2>
     <p>Jeder gescannte Becher dreht den Kessel.</p>
     <div class="kessel">
       <div id="c-rad" class="rad still" aria-hidden="true"></div>
@@ -132,7 +137,27 @@
     <div id="c-konten"></div>
     <p id="c-regel" class="klein"></p>
   </section>
-  <section aria-labelledby="w-wurf-titel">
+  <div id="c-wer-zeile" hidden>
+    <label for="c-wer">Wer spielt?</label>
+    <select id="c-wer"></select>
+  </div>
+  <section data-reiter="casino" aria-labelledby="a-titel" hidden>
+    <h2 id="a-titel">Automat</h2>
+    <p>Jeder gescannte Becher bringt einen Dreh.</p>
+    <div id="a-walzen" class="walzen" role="img" aria-label="Noch nicht gedreht"><span></span><span></span><span></span></div>
+    <ul id="a-ergebnis" class="ergebnis" role="status"></ul>
+    <button id="a-drehen" class="knopf" type="button">Drehen</button>
+    <p id="a-frei" class="klein" role="status"></p>
+    <p id="a-regel" class="klein"></p>
+  </section>
+  <section data-reiter="casino" aria-labelledby="b-titel" hidden>
+    <h2 id="b-titel">17 und 4</h2>
+    <p>Näher an 21 als die Bank, ohne drüber zu kommen.</p>
+    <div id="b-tisch"></div>
+    <p id="b-frei" class="klein" role="status"></p>
+    <p id="b-regel" class="klein"></p>
+  </section>
+  <section data-reiter="wetten" aria-labelledby="w-wurf-titel">
     <h2 id="w-wurf-titel">Treffer-Wette</h2>
     <p>Fällt gleich ein Becher? Jeder gescannte Becher zählt als Treffer.</p>
     <p id="w-leer">Erst oben einen Namen eintragen.</p>
@@ -140,7 +165,7 @@
     <p id="w-treffer" class="klein" role="status"></p>
     <p id="w-regel" class="klein"></p>
   </section>
-  <section aria-labelledby="w-sieg-titel">
+  <section data-reiter="wetten" aria-labelledby="w-sieg-titel">
     <h2 id="w-sieg-titel">Siegerwette</h2>
     <p>Setz Schlücke auf ein Team. Gewinnt es, verteilst du sie. Verliert es, trinkst du sie. Gesetzt ist gesetzt.</p>
     <p id="w-sieg-hinweis" role="status"></p>

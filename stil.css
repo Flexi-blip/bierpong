@@ -391,6 +391,24 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .stufen.drei .team:is(.f-rot, .f-schwarz, .f-gruen) { color: var(--weiss); }
 .stufen.drei .team.f-gruen { background: var(--platte-tief); }
 .verlauf:empty, #c-konten:empty { display: none; }
+/* Wetten und Casino: zwei Reiter im Kopf der Seite */
+#w-reiter { margin: 1rem 0 0; gap: .5rem; }
+#w-reiter .team { text-align: center; }
+#w-reiter .team[aria-pressed="true"]::before { content: none; }
+#c-wer-zeile select { margin-bottom: 0; }
+/* Automat: drei Walzen */
+.walzen { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: 1rem; }
+.walzen span { display: grid; place-items: center; aspect-ratio: 1; border-radius: .75rem; background: var(--weiss); box-shadow: inset 0 -.5rem .8rem -.4rem rgb(0 0 0 / .35), inset 0 .5rem .8rem -.4rem rgb(0 0 0 / .35); font-size: clamp(2.25rem, 13vw, 3.5rem); line-height: 1; }
+#a-drehen { margin-bottom: 1rem; }
+/* 17 und 4: die Karten auf dem Tisch */
+.blatt { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
+.spielkarte { min-width: 2.9rem; padding: .85rem .3rem; border-radius: .5rem; background: var(--weiss); color: var(--tinte); box-shadow: 0 .2rem .3rem rgb(0 0 0 / .35); text-align: center; font: 800 1.25rem/1 var(--kopf); font-stretch: 75%; }
+.spielkarte.rot { color: #d42b36; }
+.spielkarte.zu { border: var(--linie); background: repeating-linear-gradient(45deg, var(--platte-tief) 0 .35rem, var(--licht) .35rem .7rem); }
+#b-tisch h3 { margin-bottom: .5rem; }
+/* Startseite: Nach dem Mischen hüpfen die Becher kurz */
+#mischen { margin-bottom: .25rem; }
+.becher.gemischt { animation: platsch .4s; }
 @media (prefers-reduced-motion: reduce) { .rad { transition: none; } }
 .ergebnis, .wettliste, .rang { margin: 0 0 1rem; padding: 0; list-style: none; }
 .ergebnis:empty, .wettliste:empty, .rang:empty, #w-sieg-hinweis:empty, #w-konten:empty, #w-treffer:empty { display: none; }
@@ -437,6 +455,6 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .ballregen { position: fixed; inset: 0; z-index: 10; width: 100%; height: 100%; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .karte.neu, body.k .karte, .gruss-ball, .becher.getroffen, .becher.getroffen::after { animation: none; }
+  .karte.neu, body.k .karte, .gruss-ball, .becher.getroffen, .becher.getroffen::after, .becher.gemischt { animation: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

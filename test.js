@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU, TEAMNAMEN } = require("./karten.js");
-const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
+const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -230,14 +230,57 @@ for (const stufe of Object.keys(STUFEN))
 
   // Wettkonten aus dem Speicher des Handys: mehrere Namen, nach zwölf Stunden Pause weg, Kaputtes fliegt raus
   const gespeichert = (name, mehr = {}) => ({ name, basis: 4, wetten: [], zuletzt: jetzt - 1000, ...mehr });
+  const neu = { seit: jetzt - 1000, automat: { drehs: 0, punkte: 0, letzter: null }, karten: { punkte: 0, haende: 0, hand: null } }; // so fängt jedes Konto im Casino an
   assert.deepEqual(gueltigeKonten([gespeichert("Anna", { gemeldet: 3, wetten: [w(MIN, 2, false), w(0, 1, true)] }), gespeichert("Ben")], jetzt), [
-    { name: "Anna", basis: 4, zuletzt: jetzt - 1000, gemeldet: 3, wetten: [w(0, 1, true), w(MIN, 2, false)], roulette: [] }, { name: "Ben", basis: 4, zuletzt: jetzt - 1000, gemeldet: -1, wetten: [], roulette: [] }]);
+    { name: "Anna", basis: 4, zuletzt: jetzt - 1000, gemeldet: 3, wetten: [w(0, 1, true), w(MIN, 2, false)], roulette: [], ...neu }, { name: "Ben", basis: 4, zuletzt: jetzt - 1000, gemeldet: -1, wetten: [], roulette: [], ...neu }]);
   assert.deepEqual(gueltigeKonten([gespeichert("Anna"), gespeichert("anna"), gespeichert(" "), gespeichert("Alt", { zuletzt: jetzt - RUNDEN_DAUER }), gespeichert("Minus", { basis: -1 }),
     gespeichert("Krumm", { basis: 1.5 }), gespeichert(7), null, "x", gespeichert("Ohne", { wetten: "viele" }), { name: "Früher", punkte: 4, serie: 2, zuletzt: jetzt }], jetzt).map(k => k.name), ["Anna"]);
   assert.deepEqual(gueltigeKonten([gespeichert("Anna", { wetten: [w(0, 3, true), w(0, "1", true), w(0, [1], true), w(0, 1, "ja"), { t: "x", minuten: 1, ja: true }, null, 5, { ...w(0, 5, false), mehr: "<b>" }] })], jetzt)[0].wetten, [w(0, 5, false)]);
   assert.deepEqual(gueltigeKonten([gespeichert("Anna", { roulette: [{ t: 9, feld: "d2" }, { t: 5, feld: "rot", mehr: "<b>" }, { t: 1, feld: "lila" }, { t: 1, feld: null }, { t: "x", feld: "rot" }, { t: 1, feld: "toString" }, null, 5] })], jetzt)[0].roulette,
     [{ t: 5, feld: "rot" }, { t: 9, feld: "d2" }], "Roulette-Wetten: sortiert, Unbekanntes fliegt raus");
   assert.deepEqual(gueltigeKonten([gespeichert("Anna", { roulette: "viele" })], jetzt)[0].roulette, []);
+  // Automat und Kartenspiel im Speicher: Brauchbares bleibt, Kaputtes fängt bei null an, ohne das Konto mitzureißen
+  const voll = { seit: 77, automat: { drehs: 3, punkte: 11, letzter: [0, 4, 3], mehr: "<b>" }, karten: { punkte: 6, haende: 4, hand: { einsatz: 2, spieler: [11, 7], bank: [5], fertig: false, mehr: 1 } } };
+  assert.deepEqual(gueltigeKonten([gespeichert("Anna", voll)], jetzt)[0], { name: "Anna", basis: 4, zuletzt: jetzt - 1000, gemeldet: -1, wetten: [], roulette: [],
+    seit: 77, automat: { drehs: 3, punkte: 11, letzter: [0, 4, 3] }, karten: { punkte: 6, haende: 4, hand: { einsatz: 2, spieler: [11, 7], bank: [5], fertig: false } } });
+  for (const automat of [null, "x", { drehs: -1, punkte: 0 }, { drehs: 1.5, punkte: 0 }, { drehs: 1 }]) assert.deepEqual(gueltigeKonten([gespeichert("Anna", { automat })], jetzt)[0].automat, neu.automat);
+  for (const letzter of [[0, 1], [0, 1, 5], [0, 1, "2"], "012", null]) assert.equal(gueltigeKonten([gespeichert("Anna", { automat: { drehs: 1, punkte: 0, letzter } })], jetzt)[0].automat.letzter, null);
+  for (const hand of [null, "x", { einsatz: 0, spieler: [1, 2], bank: [3], fertig: false }, { einsatz: 4, spieler: [1, 2], bank: [3], fertig: false }, { einsatz: 1, spieler: [1], bank: [3], fertig: false },
+    { einsatz: 1, spieler: [1, 52], bank: [3], fertig: false }, { einsatz: 1, spieler: [1, 2], bank: [], fertig: false }, { einsatz: 1, spieler: [1, 2], bank: [3], fertig: "ja" }, { einsatz: 1, spieler: [1, 2.5], bank: [3], fertig: true }])
+    assert.deepEqual(gueltigeKonten([gespeichert("Anna", { karten: { punkte: 9, haende: 2, hand } })], jetzt)[0].karten, { punkte: 9, haende: 2, hand: null });
+  assert.deepEqual(gueltigeKonten([gespeichert("Anna", { karten: { punkte: -3, haende: 1.5, hand: null } })], jetzt)[0].karten, neu.karten);
+
+  // Automat: fünf Zeichen auf drei Walzen. Drei Kronen sind der Jackpot, nichts Gleiches kostet einen Schluck.
+  const walze = z => WALZE.indexOf(z), fest = (...werte) => { let i = 0; return () => werte[i++ % werte.length]; };
+  assert.equal(new Set(WALZE).size, 5);
+  assert.deepEqual(automatGewinn([walze("👑"), walze("👑"), walze("👑")]), { punkte: 50, verteilen: 10, trinken: 0 });
+  assert.deepEqual(automatGewinn([0, 0, 0]), { punkte: 10, verteilen: 3, trinken: 0 });
+  for (const paar of [[0, 0, 1], [0, 1, 0], [1, 0, 0]]) assert.deepEqual(automatGewinn(paar), { punkte: 1, verteilen: 0, trinken: 0 });
+  assert.deepEqual(automatGewinn([0, 1, 2]), { punkte: 0, verteilen: 0, trinken: 1 });
+  assert.deepEqual(automatDreh(fest(0, .5, .999)), [0, 2, 4]);
+  for (let i = 0; i < 200; i++) assert.ok(automatDreh().every(x => Number.isInteger(x) && x >= 0 && x < 5));
+  // Ein Dreh ist geschenkt, jeder Scan nach dem Eintragen bringt einen dazu, verbrauchte gehen ab
+  const dreher = (drehs, seit = 1000) => ({ seit, automat: { drehs, punkte: 0, letzter: null } });
+  assert.deepEqual([automatFrei(dreher(0), []), automatFrei(dreher(1), []), automatFrei(dreher(0), [999, 1000, 1001, 5000]), automatFrei(dreher(3), [1001, 5000]), automatFrei(dreher(9), [1001])], [1, 0, 3, 0, 0]);
+  // Dieselbe Rechnung für die Hände bei 17 und 4, mit eigenem Zähler
+  const zocker = (haende, drehs) => ({ seit: 1000, automat: { drehs, punkte: 0, letzter: null }, karten: { punkte: 0, haende, hand: null } });
+  assert.deepEqual([kartenFrei(zocker(0, 5), []), kartenFrei(zocker(1, 0), []), kartenFrei(zocker(1, 0), [1001, 5000]), automatFrei(zocker(1, 0), [1001, 5000])], [1, 0, 2, 3]);
+
+  // 17 und 4: Bildkarten zählen 10, das Ass 11 oder 1. Die Bank zieht bis 17.
+  const k = (...namen) => namen.map(name => BLATT.indexOf(name));
+  assert.equal(BLATT.length * BLATT_FARBEN.length, 52);
+  assert.deepEqual([handWert(k("2", "3")), handWert(k("10", "B")), handWert(k("D", "K")), handWert(k("A", "K")), handWert(k("A", "A")), handWert(k("A", "9", "5")), handWert(k("A", "A", "A", "8")), handWert(k("K", "D", "5")), handWert([])], [5, 20, 20, 21, 12, 15, 21, 25, 0]);
+  assert.equal(handWert([BLATT.indexOf("K") + 13, BLATT.indexOf("9") + 39]), 19, "Die Farbe ändert den Wert nicht");
+  for (let i = 0; i < 200; i++) { const n = spielkarte(); assert.ok(Number.isInteger(n) && n >= 0 && n < 52); }
+  assert.deepEqual(bankSpielt(k("10", "7")), k("10", "7"), "Bei 17 zieht die Bank nicht mehr");
+  assert.deepEqual(bankSpielt(k("7"), fest(...["9", "5"].map(name => (BLATT.indexOf(name) + .5) / 52))), k("7", "9", "5"), "16 reicht der Bank nicht");
+  for (let i = 0; i < 200; i++) { const b = bankSpielt([spielkarte()]); assert.ok(handWert(b) >= 17 && handWert(b.slice(0, -1)) < 17); }
+  assert.deepEqual([[k("K", "9"), k("10", "7")], [k("K", "7"), k("10", "9")], [k("K", "9"), k("10", "9")], [k("K", "D", "5"), k("7")], [k("K", "9"), k("10", "6", "8")], [k("A", "K"), k("10", "7")],
+    [k("A", "K"), k("A", "D")], [k("7", "7", "7"), k("A", "K")], [k("7", "7", "7"), k("10", "5", "6")], [k("A", "K"), k("10", "5", "6")]].map(([s, b]) => handAusgang(s, b)),
+    ["gewonnen", "verloren", "gleich", "verloren", "gewonnen", "blackjack", "gleich", "verloren", "gleich", "blackjack"]);
+  assert.deepEqual(Object.keys(HAND_ZAHLT).sort(), ["blackjack", "gewonnen", "gleich", "verloren"]);
+  assert.ok(KARTEN_EINSATZ_MAX >= 1 && HAND_ZAHLT.blackjack[0] > HAND_ZAHLT.gewonnen[0] && HAND_ZAHLT.verloren[0] === 0);
+
   for (const kaputt of [null, undefined, "x", {}, 7]) assert.deepEqual(gueltigeKonten(kaputt, jetzt), []);
   assert.equal(gueltigeKonten(Array.from({ length: 30 }, (_, i) => gespeichert("Gast " + i)), jetzt).length, WETTER_MAX);
 
@@ -289,6 +332,27 @@ assert.equal(kategorieAusCode("WIFI:S:Party;;", KATEGORIEN), null);
 assert.equal(kategorieAusCode("", KATEGORIEN), null);
 
 // Aufbau: zehn Becher, nur bekannte Kategorien
+// Dreieck mischen: dieselben Becher, dieselbe Form, der König bleibt an seinem Platz. Gemerkt wird nur ein Aufbau, der dazu passt.
+{
+  const sortiert = reihen => [...reihen.join("")].sort().join(""), wo = reihen => reihen.map(r => r.indexOf("k")).join();
+  const gesehen = new Set();
+  for (let i = 0; i < 300; i++) {
+    const neu = mischeAufbau(AUFBAU);
+    assert.deepEqual(neu.map(r => r.length), AUFBAU.map(r => r.length));
+    assert.equal(sortiert(neu), sortiert(AUFBAU));
+    assert.equal(wo(neu), wo(AUFBAU), "Der König ist gewandert");
+    assert.deepEqual(gueltigerAufbau(neu, AUFBAU), neu);
+    gesehen.add(neu.join());
+  }
+  assert.ok(gesehen.size > 50, "Das Mischen bringt kaum verschiedene Dreiecke: " + gesehen.size);
+  assert.deepEqual(mischeAufbau(AUFBAU, () => 0.999), mischeAufbau(AUFBAU, () => 0.999), "Gleicher Zufall, gleiches Dreieck");
+  assert.deepEqual(mischeAufbau(["k"]), ["k"]);
+  const mitte = AUFBAU.findIndex(r => r.includes("k"));
+  for (const kaputt of [null, "stst", 5, {}, [], AUFBAU.slice(1), [...AUFBAU, "s"], AUFBAU.map(r => r.replaceAll("t", "s")), AUFBAU.map(r => r + "s"), AUFBAU.map(r => [...r]),
+    AUFBAU.map((r, i) => i === mitte ? [...r].reverse().join("").replace("k", "c").replace("c", "k") : r), AUFBAU.map((r, i) => i === 0 ? "<b>" + r.slice(3) : r)])
+    assert.equal(gueltigerAufbau(kaputt, AUFBAU), null, "Angenommen: " + JSON.stringify(kaputt));
+}
+
 const becher = [...AUFBAU.join("")];
 assert.equal(becher.length, 10);
 assert.ok(becher.every(k => k in KATEGORIEN));

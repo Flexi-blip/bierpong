@@ -27,9 +27,13 @@ Schlücke stehen als Zahl in geschweiften Klammern: Aus `{2}` wird auf der Karte
 
 Nach einer Änderung prüft `node test.js`, ob alles noch stimmt.
 
-## Wettbüro
+## Becher mischen
 
-Im Wettbüro (`?p=wetten`, Knopf „Wettbüro für Zuschauer“ auf der Startseite) wetten alle, die gerade nicht werfen. Ein Handy reicht für mehrere Leute: Jeder trägt seinen Namen ein, bis zu acht pro Handy.
+„Becher mischen“ oben auf der Startseite würfelt neu, welche Sorte an welchem Platz im Dreieck steht. Der Königsbecher bleibt in der Mitte, die Zahl der Becher pro Sorte bleibt gleich. Das Handy merkt sich den Aufbau (`bierpong-aufbau`), der Ausgangsaufbau steht in `AUFBAU` in `karten.js`. Jedes Handy mischt für sich.
+
+## Wettbüro und Casino
+
+Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht werfen. Die Seite hat zwei Reiter: „Wetten“ mit Treffer-Wette und Siegerwette, „Casino“ mit Roulette, Automat und 17 und 4. Namen, Scans und Rangliste gelten für beide. Ein Handy reicht für mehrere Leute: Jeder trägt seinen Namen ein, bis zu acht pro Handy. Welcher Reiter zuletzt offen war, merkt sich das Handy (`bierpong-reiter`), `?p=wetten#casino` öffnet direkt das Casino.
 
 **Treffer-Wette.** Fällt in den nächsten Minuten ein Becher? Ein Tipp setzt die Wette, danach tippt niemand mehr etwas an:
 
@@ -39,16 +43,22 @@ Im Wettbüro (`?p=wetten`, Knopf „Wettbüro für Zuschauer“ auf der Startsei
 - Punkte und Schlücke stehen in `WETT_ZEITEN` in `logik.js`: je kürzer die Zeit, desto mehr bringt „fällt“, je länger, desto mehr bringt „fällt nicht“. Nach 3 Gewinnen in Folge zählt der nächste doppelt, nach 6 dreifach. Die Schlücke richten sich nach dem Härtegrad der Runde.
 - Wetten und Konten liegen nur auf dem Handy. Gespeichert wird nie das Ergebnis, sondern nur die Wette und die Zeiten der Scans. Kommt ein Scan verspätet an, stimmt die Abrechnung danach trotzdem.
 
-**Casino.** Roulette, bei dem jeder gescannte Becher den Kessel dreht. Wer einen Namen eingetragen hat, setzt mit einem Tipp auf Rot, Schwarz, ein Dutzend oder die Null. Der nächste gescannte Becher entscheidet, auch hier erst 20 Sekunden nach dem Setzen.
+**Roulette.** Jeder gescannte Becher dreht den Kessel. Wer einen Namen eingetragen hat, setzt mit einem Tipp auf Rot, Schwarz, ein Dutzend oder die Null. Der nächste gescannte Becher entscheidet, auch hier erst 20 Sekunden nach dem Setzen.
 
 - Die Zahl wird aus der Sekunde berechnet, in der der Dienst den Scan bekommen hat (`kesselZahl` in `logik.js`). So zeigen alle Handys dieselbe Zahl, ohne dass dafür eine Nachricht nötig ist.
 - Punkte und Schlücke stehen in `FELDER` in `logik.js`. Daneben heißt einen Schluck trinken, je nach Härtegrad der Runde.
 - Kommt der Scan herein, während die Seite offen ist, dreht sich der Kessel vier Sekunden, und erst danach steht das Ergebnis da. Beim Öffnen der Seite steht er gleich auf der letzten Zahl.
 - Gesetzte Felder liegen wie die Treffer-Wetten nur auf dem Handy, die Punkte zählen zum selben Konto.
 
+**Automat.** Drei Walzen mit fünf Zeichen. Ein Dreh ist geschenkt, jeder gescannte Becher seit dem Eintragen des Namens bringt einen dazu. Was drei gleiche, drei Kronen und zwei gleiche bringen, steht in `automatGewinn` in `logik.js`. Das Ergebnis ist beim Tippen gespeichert, die Walzen laufen nur noch aus.
+
+**17 und 4.** Gegen die Bank, Einsatz 1 bis 3 Schlücke. Wer näher an 21 ist, gewinnt: Einsatz verteilen und doppelt so viele Punkte, sonst Einsatz trinken. 21 mit zwei Karten zählt doppelt, die Bank zieht bis 17 (`HAND_ZAHLT` in `logik.js`). Hände gibt es wie Drehs: eine geschenkt, eine pro gescanntem Becher. Ohne diese Grenze könnte sich jemand die Rangliste am Handy erspielen. Die offene Hand liegt im Konto und übersteht ein Neuladen.
+
+Wer am Automaten und bei 17 und 4 spielt, wählt bei mehreren Namen unter „Wer spielt?“.
+
 **Siegerwette.** Wer einen Namen eingetragen hat, setzt 1 bis 5 Schlücke auf ein Team in einem offenen Spiel des Turnierplans. Pro Name und Spiel zählt die erste Wette. Tippt jemand im Turnierplan den Sieger an, rechnet jedes Handy von selbst ab: Verlierer trinken ihren Einsatz, Gewinner verteilen ihn und bekommen doppelt so viele Punkte. Jeder Turnierplan trägt dafür eine zufällige Kennung, damit ein neues Turnier keine alten Wetten erbt.
 
-**Wettkönig.** Die Rangliste zählt die Punkte aus Treffer-Wette, Roulette und Siegerwette. Die Punkte aus Treffer-Wette und Roulette trägt jeder mit „Punkte für alle eintragen“ ein, mit jeder Siegerwette gehen sie automatisch mit.
+**Wettkönig.** Die Rangliste zählt die Punkte aus Treffer-Wette, Casino und Siegerwette. Die Punkte aus Treffer-Wette und Casino trägt jeder mit „Punkte für alle eintragen“ ein, mit jeder Siegerwette gehen sie automatisch mit.
 
 Grenzen:
 

@@ -264,7 +264,8 @@ $("scan").onclick = scannerOeffnen;
 // ---------- Startseite ----------
 function startStarten() {
   const proSeite = k => AUFBAU.join("").split(k).length - 1;
-  $("rack").append(...AUFBAU.map(reihe => el("div", { class: "reihe" }, ...[...reihe].map(k =>
+  let aufbau = gueltigerAufbau(lies("bierpong-aufbau"), AUFBAU) ?? AUFBAU; // zuletzt gemischt, sonst wie in karten.js
+  $("rack").append(...aufbau.map(reihe => el("div", { class: "reihe" }, ...[...reihe].map(k =>
     el("a", { class: "becher " + k, href: "?k=" + k, "data-k": k, "aria-label": KATEGORIEN[k].name + ": Karte ziehen" },
       el("span", { "aria-hidden": "true" }, KATEGORIEN[k].symbol))))));
   $("legende").append(...Object.entries(KATEGORIEN).map(([k, sorte]) =>
@@ -277,6 +278,24 @@ function startStarten() {
     try { sessionStorage.setItem("bierpong-becher", i); } catch {}
   };
   becherListe.forEach((b, i) => b.addEventListener("click", () => merkeBecher(i)));
+  // Mischen würfelt neu, welche Sorte wo steht, und merkt es sich auf dem Handy. Der Königsbecher bleibt an seinem Platz.
+  $("mischen").onclick = () => {
+    const vorher = aufbau.join();
+    do aufbau = mischeAufbau(AUFBAU); while (aufbau.join() === vorher);
+    merke("bierpong-aufbau", aufbau);
+    [...aufbau.join("")].forEach((k, i) => {
+      const b = becherListe[i];
+      b.className = "becher " + k;
+      b.href = "?k=" + k;
+      b.dataset.k = k;
+      b.setAttribute("aria-label", KATEGORIEN[k].name + ": Karte ziehen");
+      b.firstChild.textContent = KATEGORIEN[k].symbol;
+      b.style.viewTransitionName = "";
+      void b.offsetWidth; // damit die Becher auch beim nächsten Tipp wieder hüpfen
+      b.classList.add("gemischt");
+    });
+    brummen(25);
+  };
   const herkunft = new URLSearchParams((window.navigation?.activation?.from?.url ?? document.referrer).split("?")[1] ?? "").get("k");
   if (herkunft) {
     let i = -1;
@@ -705,7 +724,9 @@ function wettenStarten() {
   let drehZeit = 0, drehtBis = 0, umdrehungen = 0;
   const sichtbar = () => Date.now() < drehtBis ? [...treffer].filter(z => z !== drehZeit) : [...treffer];
   const rouletteVon = konto => rouletteStand(konto.roulette, sichtbar());
-  const punkteVon = konto => standVon(konto).punkte + rouletteVon(konto).punkte;
+  const punkteVon = konto => standVon(konto).punkte + rouletteVon(konto).punkte + konto.automat.punkte + konto.karten.punkte;
+  // Automat und 17 und 4 spielt, wer unter „Wer spielt?“ gewählt ist
+  const spieler = () => konten.find(k => k.name === $("c-wer").value) ?? konten[0];
   const ansage = zahl => zahl === 0 ? "Null" : zahl + (kesselFarbe(zahl) === "rot" ? " Rot" : " Schwarz");
   const wartet = ab => Date.now() < ab ? `Zählt in ${Math.ceil((ab - Date.now()) / 1000)} s` : "Der nächste Becher entscheidet.";
   const punkteText = n => n === 1 ? "1 Punkt" : n + " Punkte", schluecke = n => n === 1 ? "1 Schluck" : n + " Schlücke";
@@ -742,7 +763,7 @@ function wettenStarten() {
         return knopf;
       }))];
     return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name), weg,
-      el("p", { class: "klein" }, punkteText(stand.punkte + rouletteVon(konto).punkte) + (stand.serie ? `, Serie ${stand.serie}.` + (fach > 1 ? ` Der nächste Gewinn zählt ${mal(fach)}.` : "") : "")),
+      el("p", { class: "klein" }, punkteText(punkteVon(konto)) + (stand.serie ? `, Serie ${stand.serie}.` + (fach > 1 ? ` Der nächste Gewinn zählt ${mal(fach)}.` : "") : "")),
       ...(laeuft ? [el("p", { class: "laeuft", "data-f": "laeuft-" + i, tabindex: "-1" }, `${letzte.ja ? "Ein Becher fällt" : "Kein Becher fällt"} in ${dauer(letzte.minuten)}. Bringt ${punkteText(letzte.punkte)}.`,
           el("span", { "data-ab": letzte.ab, "data-bis": letzte.bis }, uhr(letzte, Date.now())))]
         : [...(letzte ? [el("ul", { class: "ergebnis" }, el("li", letzte.aus ? { class: "gut" } : {}, satz(letzte)))] : []), ...reihe(true, "Ein Becher fällt in"), ...reihe(false, "Kein Becher fällt in")]));
@@ -783,6 +804,113 @@ function wettenStarten() {
       el("div", { class: "stufen drei", role: "group", "aria-label": `Worauf setzt ${konto.name}?` }, ...knoepfe));
   }
 
+  // --- Casino: Automat. Das Ergebnis steht beim Tippen fest und ist sofort gespeichert, die Walzen laufen nur noch aus.
+  let walzenLaufen = false;
+  const krone = WALZE.indexOf("👑");
+  function automatMalen(wer) {
+    if (walzenLaufen) return;
+    const letzter = wer?.automat.letzter, frei = wer ? automatFrei(wer, [...treffer]) : 0, g = letzter && automatGewinn(letzter), n = zahl => kartenText(`{${zahl}}`, runde.stufe);
+    [...$("a-walzen").children].forEach((walze, i) => walze.textContent = letzter ? WALZE[letzter[i]] : "");
+    $("a-walzen").setAttribute("aria-label", letzter ? letzter.map(i => WALZE[i]).join(" ") : "Noch nicht gedreht");
+    $("a-ergebnis").replaceChildren(...(g ? [el("li", g.verteilen ? { class: "gut" } : {},
+      letzter.every(i => i === krone) ? `Jackpot! Verteile ${n(g.verteilen)}. +${punkteText(g.punkte)}.` : g.verteilen ? `Drei gleiche. Verteile ${n(g.verteilen)}. +${punkteText(g.punkte)}.`
+        : g.punkte ? `Zwei gleiche. +${punkteText(g.punkte)}.` : `Nichts. Trink ${n(g.trinken)}.`)] : []));
+    $("a-drehen").disabled = !frei;
+    $("a-frei").textContent = !wer ? "Erst oben einen Namen eintragen." : frei > 1 ? frei + " Drehs frei." : frei ? "Ein Dreh frei." : "Kein Dreh frei. Der nächste Becher bringt einen.";
+    $("a-regel").textContent = kartenText(`Drei gleiche bringen ${punkteText(automatGewinn([0, 0, 0]).punkte)}, drei Kronen ${automatGewinn([krone, krone, krone]).punkte}. Zwei gleiche bringen ${punkteText(automatGewinn([0, 0, 1]).punkte)}. Sonst heißt es {1} trinken.`, runde.stufe);
+  }
+  $("a-drehen").onclick = () => {
+    const wer = spieler();
+    if (!wer || walzenLaufen || !automatFrei(wer, [...treffer])) return;
+    const w = automatDreh(), g = automatGewinn(w);
+    aendere(wer.name, { automat: { drehs: wer.automat.drehs + 1, punkte: wer.automat.punkte + g.punkte, letzter: w }, zuletzt: Date.now() });
+    brummen(25);
+    const fertig = () => {
+      walzenLaufen = false;
+      malen("#a-drehen");
+      if (g.verteilen) { ballregen(); brummen([40, 60, 40]); }
+    };
+    if (ruhig) return fertig();
+    walzenLaufen = true;
+    $("a-drehen").disabled = true;
+    $("a-ergebnis").replaceChildren();
+    $("a-frei").textContent = "";
+    // Die Walzen bleiben nacheinander stehen
+    const anfang = performance.now(), halt = [700, 1100, 1500];
+    const uhr = setInterval(() => {
+      const t = performance.now() - anfang;
+      [...$("a-walzen").children].forEach((walze, i) => walze.textContent = WALZE[t >= halt[i] ? w[i] : Math.floor(Math.random() * WALZE.length)]);
+      if (t >= halt[2]) { clearInterval(uhr); fertig(); }
+    }, 70);
+  };
+
+  // --- Casino: 17 und 4. Die laufende Hand liegt im Konto: Neu laden rettet niemanden.
+  const kartenBild = n => el("span", { class: "spielkarte" + ([1, 2].includes(Math.floor(n / 13)) ? " rot" : "") }, BLATT[n % 13] + BLATT_FARBEN[Math.floor(n / 13)] + "\uFE0E"); // FE0E: als Schriftzeichen, nicht als buntes Emoji
+  // Wer sich überkauft hat, hat verloren, ohne dass die Bank noch zieht
+  const beenden = hand => ({ ...hand, bank: handWert(hand.spieler) > 21 ? hand.bank : bankSpielt(hand.bank), fertig: true });
+  function handSetzen(wer, hand, neueHaende = 0) {
+    const aus = hand.fertig ? handAusgang(hand.spieler, hand.bank) : null;
+    aendere(wer.name, { karten: { punkte: wer.karten.punkte + (aus ? HAND_ZAHLT[aus][0] * hand.einsatz : 0), haende: wer.karten.haende + neueHaende, hand }, zuletzt: Date.now() });
+    brummen(25);
+    malen(`[data-f="b-karte"], [data-f="b-einsatz-${hand.einsatz}"]`);
+    if (aus === "blackjack") { ballregen(); brummen([40, 60, 40]); }
+  }
+  const offeneHand = () => { const wer = spieler(), hand = wer?.karten.hand; return hand && !hand.fertig ? [wer, hand] : []; };
+  function kartenMalen(wer) {
+    const hand = wer?.karten.hand, teile = [], frei = wer ? kartenFrei(wer, [...treffer]) : 0;
+    if (hand) {
+      const s = handWert(hand.spieler), b = handWert(hand.bank), aus = hand.fertig ? handAusgang(hand.spieler, hand.bank) : null, e = hand.einsatz;
+      teile.push(el("h3", {}, hand.fertig ? "Bank: " + b : "Bank"),
+        el("div", { class: "blatt" }, ...hand.bank.map(kartenBild), ...(hand.fertig ? [] : [el("span", { class: "spielkarte zu", role: "img", "aria-label": "verdeckte Karte" }, "\u00a0")])),
+        el("h3", {}, `${wer.name}: ${s}`), el("div", { class: "blatt" }, ...hand.spieler.map(kartenBild)));
+      if (aus) teile.push(el("ul", { class: "ergebnis" }, el("li", HAND_ZAHLT[aus][1] ? { class: "gut" } : {},
+        aus === "blackjack" ? `21 mit zwei Karten. Verteile ${schluecke(2 * e)}. +${punkteText(HAND_ZAHLT[aus][0] * e)}.`
+          : aus === "gewonnen" ? `Gewonnen: ${s} gegen ${b}. Verteile ${schluecke(e)}. +${punkteText(HAND_ZAHLT[aus][0] * e)}.`
+          : aus === "gleich" ? `Unentschieden: ${s} gegen ${b}.`
+          : s > 21 ? `Überkauft mit ${s}. Trink ${schluecke(e)}.` : `Verloren: ${s} gegen ${b}. Trink ${schluecke(e)}.`)));
+      else {
+        const karte = el("button", { type: "button", class: "team", "data-f": "b-karte" }, "Karte"), bleiben = el("button", { type: "button", class: "team", "data-f": "b-bleiben" }, "Bleiben");
+        karte.onclick = () => {
+          const [spielt, offen] = offeneHand();
+          if (!offen) return;
+          const neu = { ...offen, spieler: [...offen.spieler, spielkarte()] };
+          handSetzen(spielt, handWert(neu.spieler) >= 21 ? beenden(neu) : neu); // bei 21 ist Schluss, drüber auch
+        };
+        bleiben.onclick = () => { const [spielt, offen] = offeneHand(); if (offen) handSetzen(spielt, beenden(offen)); };
+        teile.push(el("div", { class: "stufen zwei", role: "group", "aria-label": "Dein Zug" }, karte, bleiben));
+      }
+    }
+    if (!hand || hand.fertig) teile.push(el("h3", { id: "b-einsatz-titel" }, "Einsatz in Schlücken"), el("div", { class: "stufen drei", role: "group", "aria-labelledby": "b-einsatz-titel" },
+      ...Array.from({ length: KARTEN_EINSATZ_MAX }, (_, i) => {
+        const knopf = el("button", { type: "button", class: "team", "data-f": "b-einsatz-" + (i + 1), "aria-label": schluecke(i + 1) + " setzen" }, String(i + 1));
+        knopf.disabled = !frei;
+        knopf.onclick = () => {
+          const spielt = spieler();
+          if (!spielt || offeneHand().length || !kartenFrei(spielt, [...treffer])) return;
+          const neu = { einsatz: i + 1, spieler: [spielkarte(), spielkarte()], bank: [spielkarte()], fertig: false };
+          handSetzen(spielt, handWert(neu.spieler) === 21 ? beenden(neu) : neu, 1);
+        };
+        return knopf;
+      })));
+    $("b-tisch").replaceChildren(...teile);
+    $("b-frei").textContent = !wer ? "Erst oben einen Namen eintragen." : hand && !hand.fertig ? "" : frei > 1 ? frei + " Hände frei." : frei ? "Eine Hand frei." : "Keine Hand frei. Der nächste Becher bringt eine.";
+    $("b-regel").textContent = "Gewonnen heißt Einsatz verteilen, verloren heißt Einsatz trinken. 21 mit zwei Karten zählt doppelt. Die Bank zieht bis 17.";
+  }
+  $("c-wer").onchange = () => malen("#c-wer");
+
+  // --- Zwei Reiter: Wetten und Casino teilen sich Namen, Scans und Rangliste
+  let reiter = location.hash === "#casino" || (location.hash !== "#wetten" && lies("bierpong-reiter") === "casino") ? "casino" : "wetten";
+  function zeigeReiter(neu) {
+    reiter = neu;
+    merke("bierpong-reiter", reiter);
+    document.querySelectorAll("#wetten [data-reiter]").forEach(teil => teil.hidden = teil.dataset.reiter !== reiter);
+    document.querySelectorAll("#w-reiter button").forEach(knopf => knopf.setAttribute("aria-pressed", knopf.dataset.zu === reiter));
+    $("w-titel").textContent = reiter === "casino" ? "Casino" : "Wettbüro";
+    document.title = $("w-titel").textContent + " – Davids Bierpong";
+    einpassen($("w-titel"));
+  }
+  document.querySelectorAll("#w-reiter button").forEach(knopf => knopf.onclick = () => { zeigeReiter(knopf.dataset.zu); malen(`#w-reiter [data-zu="${reiter}"]`); });
+
   $("w-einsatz").append(...[1, 2, 3, 4, 5].map(zahl => {
     const knopf = el("button", { type: "button", class: "team", "data-f": "einsatz-" + zahl, "aria-label": schluecke(zahl) }, String(zahl));
     knopf.onclick = () => { einsatz = zahl; malen(`[data-f="einsatz-${zahl}"]`); };
@@ -815,6 +943,11 @@ function wettenStarten() {
     $("c-konten").replaceChildren(...konten.map(casinoKasten));
     $("c-regel").textContent = kartenText(`Rot oder Schwarz bringt ${FELDER.rot.punkte} Punkte, ein Dutzend ${FELDER.d1.punkte}, die Null ${FELDER.zero.punkte}. Daneben heißt {1} trinken.`, runde.stufe);
     kesselMalen(false);
+    const spielt = spieler();
+    $("c-wer").replaceChildren(...konten.map(k => { const wahl = el("option", {}, k.name); wahl.selected = k === spielt; return wahl; }));
+    $("c-wer-zeile").hidden = reiter !== "casino" || konten.length < 2;
+    automatMalen(spielt);
+    kartenMalen(spielt);
     for (const k of konten) for (const w of rouletteVon(k).liste) if (w.aus) {
       const platz = k.name + "|kessel|" + w.t;
       jubel ||= !gefeiert.has(platz) && jetzt - wach > 4000;
@@ -939,13 +1072,13 @@ function wettenStarten() {
     if (fehler) return;
     // Wer schon Punkte eingetragen hat (anderes Handy, oder entfernt und wieder da), macht damit weiter
     const wurf = wettStand([...bekannt.values()], Date.now()).leute.find(l => l.wer === klein(name))?.wurf;
-    setze([...konten, { name, basis: wurf ?? 0, wetten: [], roulette: [], zuletzt: Date.now(), gemeldet: wurf ?? -1 }]);
+    setze([...konten, { name, basis: wurf ?? 0, wetten: [], roulette: [], seit: Date.now(), automat: { drehs: 0, punkte: 0, letzter: null }, karten: { punkte: 0, haende: 0, hand: null }, zuletzt: Date.now(), gemeldet: wurf ?? -1 }]);
     $("w-name").value = "";
     malen();
   };
 
-  document.title = "Wettbüro – Davids Bierpong";
   zeige("wetten");
+  zeigeReiter(reiter);
   malen();
   const lesen = tischHoeren(aufnehmen);
   // Die Schlücke richten sich nach dem Härtegrad der Runde

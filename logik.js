@@ -23,6 +23,18 @@ function mischen(liste, zufall = Math.random) {
   return a;
 }
 
+// Mischt, welche Sorte an welcher Stelle im Dreieck steht. Der Königsbecher bleibt, wo er ist.
+function mischeAufbau(aufbau, zufall = Math.random) {
+  const frei = mischen([...aufbau.join("")].filter(k => k !== "k"), zufall);
+  return aufbau.map(reihe => [...reihe].map(k => k === "k" ? k : frei.pop()).join(""));
+}
+// Ein gemerkter Aufbau gilt nur, wenn er dieselben Becher auf dieselben Plätze verteilt und der König nicht gewandert ist.
+function gueltigerAufbau(wert, aufbau) {
+  const alle = reihen => [...reihen.join("")].sort().join("");
+  return Array.isArray(wert) && wert.length === aufbau.length && wert.every((reihe, i) => typeof reihe === "string" && reihe.length === aufbau[i].length && [...reihe].every((k, j) => (k === "k") === (aufbau[i][j] === "k")))
+    && alle(wert) === alle(aufbau) ? wert : null;
+}
+
 // K.-o.-Turnier. Fehlen Teams bis zur nächsten Zweierpotenz, gibt es Freilose (null).
 // Die Paarung vorn-gegen-hinten sorgt dafür, dass nie zwei Freilose aufeinandertreffen.
 function neuesTurnier(teams) {
@@ -215,13 +227,20 @@ function wurfStand(wetten, treffer, jetzt, basis = 0) {
 // Die Wettkonten dieses Handys aus dem Speicher: mehrere Namen, damit ein Handy für alle reicht. Nach zwölf Stunden Pause fängt jeder bei null an.
 function gueltigeKonten(wert, jetzt) {
   if (!Array.isArray(wert)) return [];
-  const zahl = x => Number.isInteger(x) && x >= 0 && x <= 99999;
+  const zahl = x => Number.isInteger(x) && x >= 0 && x <= 99999, walzen = w => Array.isArray(w) && w.length === 3 && w.every(x => Number.isInteger(x) && x >= 0 && x < WALZE.length);
+  const blatt = (liste, mindestens) => Array.isArray(liste) && liste.length >= mindestens && liste.length <= 22 && liste.every(n => Number.isInteger(n) && n >= 0 && n < 52);
+  const hand = h => h && typeof h === "object" && Number.isInteger(h.einsatz) && h.einsatz >= 1 && h.einsatz <= KARTEN_EINSATZ_MAX && blatt(h.spieler, 2) && blatt(h.bank, 1) && typeof h.fertig === "boolean"
+    ? { einsatz: h.einsatz, spieler: [...h.spieler], bank: [...h.bank], fertig: h.fertig } : null;
   const konten = wert.filter(k => k && typeof k === "object" && zahl(k.basis) && Array.isArray(k.wetten) && Number.isFinite(k.zuletzt) && k.zuletzt + RUNDEN_DAUER > jetzt)
     .map(k => ({ name: gueltigerName(k.name), basis: k.basis, zuletzt: k.zuletzt, gemeldet: zahl(k.gemeldet) ? k.gemeldet : -1,
       wetten: k.wetten.filter(w => w && Number.isFinite(w.t) && typeof w.minuten === "number" && Object.hasOwn(WETT_ZEITEN, w.minuten) && typeof w.ja === "boolean")
         .map(w => ({ t: w.t, minuten: w.minuten, ja: w.ja })).sort((x, y) => x.t - y.t).slice(-600),
       roulette: (Array.isArray(k.roulette) ? k.roulette : []).filter(w => w && Number.isFinite(w.t) && typeof w.feld === "string" && Object.hasOwn(FELDER, w.feld))
-        .map(w => ({ t: w.t, feld: w.feld })).sort((x, y) => x.t - y.t).slice(-600) }));
+        .map(w => ({ t: w.t, feld: w.feld })).sort((x, y) => x.t - y.t).slice(-600),
+      // Ohne gemerkten Zeitpunkt (Konto von vor dem Automaten) zählen die Scans ab der letzten Wette
+      seit: Number.isFinite(k.seit) ? k.seit : k.zuletzt,
+      automat: k.automat && typeof k.automat === "object" && zahl(k.automat.drehs) && zahl(k.automat.punkte) ? { drehs: k.automat.drehs, punkte: k.automat.punkte, letzter: walzen(k.automat.letzter) ? [...k.automat.letzter] : null } : { drehs: 0, punkte: 0, letzter: null },
+      karten: { punkte: k.karten && zahl(k.karten.punkte) ? k.karten.punkte : 0, haende: k.karten && zahl(k.karten.haende) ? k.karten.haende : 0, hand: hand(k.karten?.hand) } }));
   return konten.filter((k, i) => k.name && konten.findIndex(anderes => anderes.name.toLowerCase() === k.name.toLowerCase()) === i).slice(0, WETTER_MAX);
 }
 
@@ -258,6 +277,43 @@ function rouletteStand(wetten, treffer) {
   });
   return { punkte, liste };
 }
+
+// --- Casino: Automat. Drei Walzen, das Handy würfelt. Jeder gescannte Becher seit dem Eintragen bringt einen Dreh, einer ist geschenkt.
+const WALZE = ["🍺", "🎯", "⚔️", "👑", "🏓"];
+const automatDreh = (zufall = Math.random) => [0, 1, 2].map(() => Math.floor(zufall() * WALZE.length));
+function automatGewinn(w) {
+  const sorten = new Set(w).size;
+  if (sorten === 1) return WALZE[w[0]] === "👑" ? { punkte: 50, verteilen: 10, trinken: 0 } : { punkte: 10, verteilen: 3, trinken: 0 };
+  return sorten === 2 ? { punkte: 1, verteilen: 0, trinken: 0 } : { punkte: 0, verteilen: 0, trinken: 1 };
+}
+// Ein Spiel ist frei, dazu kommt eins für jeden Becher, der seit dem Eintragen gescannt wurde
+const casinoFrei = (konto, treffer, gespielt) => Math.max(0, 1 + treffer.filter(z => z > konto.seit).length - gespielt);
+const automatFrei = (konto, treffer) => casinoFrei(konto, treffer, konto.automat.drehs);
+const kartenFrei = (konto, treffer) => casinoFrei(konto, treffer, konto.karten.haende);
+
+// --- Casino: 17 und 4. Eine Karte ist eine Zahl von 0 bis 51: Wert BLATT[n % 13], Farbe BLATT_FARBEN[n / 13]. Gezogen wird mit Zurücklegen.
+const BLATT = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "B", "D", "K", "A"], BLATT_FARBEN = ["♠", "♥", "♦", "♣"], KARTEN_EINSATZ_MAX = 3;
+const spielkarte = (zufall = Math.random) => Math.floor(zufall() * 52);
+function handWert(karten) {
+  let summe = 0, asse = 0;
+  for (const n of karten) { const r = n % 13; summe += r === 12 ? 11 : r >= 8 ? 10 : r + 2; asse += r === 12; }
+  while (summe > 21 && asse-- > 0) summe -= 10; // ein Ass zählt 1, wenn 11 zu viel wäre
+  return summe;
+}
+// Die Bank zieht, bis sie mindestens 17 hat
+function bankSpielt(bank, zufall = Math.random) {
+  const b = [...bank];
+  while (handWert(b) < 17) b.push(spielkarte(zufall));
+  return b;
+}
+// „blackjack“ heißt: 21 mit den ersten zwei Karten. Das schlägt jede andere 21.
+function handAusgang(spieler, bank) {
+  const s = handWert(spieler), b = handWert(bank), sofortS = s === 21 && spieler.length === 2, sofortB = b === 21 && bank.length === 2;
+  if (s > 21) return "verloren";
+  if (sofortS || sofortB) return sofortS && sofortB ? "gleich" : sofortS ? "blackjack" : "verloren";
+  return b > 21 || s > b ? "gewonnen" : s < b ? "verloren" : "gleich";
+}
+const HAND_ZAHLT = { blackjack: [4, 2], gewonnen: [2, 1], gleich: [0, 0], verloren: [0, 0] }; // [Punkte, Schlücke zum Verteilen] je Schluck Einsatz
 
 // Siegerwette: Hat das Team gewonnen (true), verloren (false), oder ist noch nichts entschieden (null)?
 function wettAusgang(t, wette) {
@@ -349,4 +405,4 @@ function abprall(b, wo, zufall = Math.random) {
   return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
