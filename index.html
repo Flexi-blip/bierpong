@@ -192,8 +192,8 @@
 
 <main id="teams" class="platte" hidden>
   <header>
-    <h1>Teams auslosen</h1>
-    <p>Alle tragen sich ein, einer lost aus.</p>
+    <h1>Teams</h1>
+    <p>Alle tragen sich ein. Dann losen oder selbst einteilen.</p>
   </header>
   <form id="m-form">
     <label for="m-name">Name eintragen</label>
@@ -210,11 +210,15 @@
     <h3 id="m-rest-titel" hidden>Noch ohne Team</h3>
     <ul id="m-liste" class="spieler"></ul>
   </section>
-  <section aria-label="Auslosen">
+  <section aria-label="Teams bilden">
     <h3 id="m-groesse-titel">Teamgröße</h3>
     <div id="m-groesse" class="stufen zwei" role="group" aria-labelledby="m-groesse-titel"></div>
     <p id="m-hinweis" role="status"></p>
     <button id="m-los" class="knopf" type="button">Teams auslosen</button>
+    <button id="m-hand" class="knopf leise" type="button">Selbst einteilen</button>
+    <button id="m-naechstes" class="knopf leise" type="button" hidden>Nächstes Team</button>
+    <button id="m-fertig" class="knopf" type="button" hidden>Fertig</button>
+    <button id="m-abbrechen" class="knopf leise" type="button" hidden>Abbrechen</button>
     <button id="m-turnier" class="knopf" type="button" hidden>Turnier mit diesen Teams starten</button>
     <p id="m-status" class="fehler" role="alert"></p>
     <button id="m-leeren" class="knopf leise" type="button">Alle Namen löschen</button>

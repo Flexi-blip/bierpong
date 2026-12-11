@@ -354,6 +354,10 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .spieler li { display: flex; align-items: center; min-height: 2.75rem; padding-left: 1rem; border-radius: 1.375rem; background: var(--weiss); color: var(--tinte); font: 700 1.0625rem/1.2 var(--kopf); overflow-wrap: anywhere; }
 .spieler button { flex: none; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: none; color: inherit; font: 400 1.5rem/1 system-ui, sans-serif; cursor: pointer; }
 .spieler button:disabled { opacity: .4; cursor: default; }
+/* Beim Einteilen von Hand ist der ganze Name der Knopf */
+.spieler li.waehlbar { padding-left: 0; }
+.spieler li.waehlbar button { width: auto; padding: 0 1rem; border-radius: inherit; font: inherit; }
+.spieler li.waehlbar span { margin-left: .5rem; font: 400 1.5rem/1 system-ui, sans-serif; }
 .mannschaft { margin-bottom: .75rem; padding: .9rem; border: var(--linie); border-radius: .75rem; }
 .mannschaft .spieler { margin: 0; }
 .stufen.zwei { grid-template-columns: 1fr 1fr; }

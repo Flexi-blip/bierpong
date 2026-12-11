@@ -566,7 +566,7 @@ function turnierStarten() {
     $("t-teams").focus();
   };
 
-  // Von „Teams auslosen“ übergeben: aus den gelosten Teams sofort einen Plan machen
+  // Von der Teams-Seite übergeben: aus den Teams sofort einen Plan machen
   try {
     const uebergabe = JSON.parse(sessionStorage.getItem("bierpong-turnier-neu"));
     sessionStorage.removeItem("bierpong-turnier-neu");
@@ -594,11 +594,12 @@ function turnierStarten() {
   zeige("turnier");
 }
 
-// ---------- Teams auslosen: Alle tragen sich ein, ein Handy lost für alle ----------
+// ---------- Teams: Alle tragen sich ein, ein Handy lost für alle oder teilt von Hand ein ----------
 function teamsStarten() {
   const KEY = "bierpong-teams", start = Date.now();
   const bekannt = new Map(); // alles, was dieses Handy vom Kanal kennt, nach Nachrichtennummer
   let stand = teamsStand([], 0), groesse = 2, beschaeftigt = false;
+  let wahl = null; // Einteilen von Hand: die Teams in Arbeit, das letzte wird gerade gefüllt. Gilt erst mit „Fertig“ für alle.
   const merken = nachricht => nachricht && typeof nachricht.id === "string" && !bekannt.has(nachricht.id) && tischEreignis(nachricht, Date.now()) && !!bekannt.set(nachricht.id, nachricht);
   function aufnehmen(nachrichten) {
     if (!nachrichten.map(merken).some(Boolean)) return;
@@ -609,7 +610,7 @@ function teamsStarten() {
 
   const groessen = [2, 3].map(g => {
     const knopf = el("button", { type: "button", class: "team" }, g + "er");
-    knopf.onclick = () => { groesse = g; malen(); };
+    knopf.onclick = () => { groesse = g; if (wahl && wahl.at(-1).length >= groesse) wahl.push([]); malen(); };
     return knopf;
   });
   $("m-groesse").append(...groessen);
@@ -625,26 +626,52 @@ function teamsStarten() {
     li.style.viewTransitionName = "spieler-" + [...name.toLowerCase()].map(zeichen => zeichen.codePointAt(0).toString(36)).join("-");
     return li;
   }
+  // Einteilen von Hand: Ein Tipp auf einen Namen steckt ihn ins offene Team, das × holt ihn zurück
+  const nachTipp = () => { malen(); (document.querySelector("#m-liste button") ?? $("m-fertig")).focus({ preventScroll: true }); };
+  function waehlbar(name) {
+    const knopf = el("button", { type: "button", "aria-label": name + " ins Team" }, name, el("span", { "aria-hidden": "true" }, "+"));
+    knopf.onclick = () => {
+      wahl.at(-1).push(name);
+      if (wahl.at(-1).length >= groesse) wahl.push([]); // voll: Der nächste Name fängt ein neues Team an
+      nachTipp();
+    };
+    return el("li", { class: "waehlbar" }, knopf);
+  }
+  function gewaehlt(name) {
+    const raus = el("button", { type: "button", "aria-label": name + " aus dem Team nehmen" }, "×");
+    raus.onclick = () => { wahl = wahl.map(team => team.filter(n => n !== name)); nachTipp(); };
+    return el("li", {}, name, raus);
+  }
   function malen() {
     const vorher = JSON.stringify(stand.teams);
     stand = teamsStand([...bekannt.values()], Date.now());
+    // Wer inzwischen ausgetragen wurde, fliegt aus der Auswahl. Leere Teams verschwinden, nur das offene am Ende bleibt.
+    if (wahl) wahl = wahl.map(team => team.filter(name => stand.namen.includes(name))).filter((team, i, alle) => team.length || i === alle.length - 1);
     const zeichnen = () => {
-      const { namen, teams, geaendert } = stand, imTeam = new Set((teams ?? []).flat().map(name => name.toLowerCase()));
-      const rest = namen.filter(name => !imTeam.has(name.toLowerCase()));
-      $("m-titel").textContent = teams ? "Teams" : !namen.length ? "Noch niemand dabei" : namen.length === 1 ? "1 ist dabei" : namen.length + " sind dabei";
-      $("m-teams").replaceChildren(...(teams ?? []).map((team, i) => el("section", { class: "mannschaft" }, el("h3", {}, stand.teamnamen[i]), el("ul", { class: "spieler" }, ...team.map(chip)))));
-      $("m-rest-titel").hidden = !teams || !rest.length;
-      $("m-liste").replaceChildren(...rest.map(chip));
+      const { namen, teams, geaendert } = stand, imTeam = new Set((wahl ?? teams ?? []).flat().map(name => name.toLowerCase()));
+      const rest = namen.filter(name => !imTeam.has(name.toLowerCase())), fertige = wahl?.filter(team => team.length) ?? [];
+      $("m-titel").textContent = wahl ? "Teams einteilen" : teams ? "Teams" : !namen.length ? "Noch niemand dabei" : namen.length === 1 ? "1 ist dabei" : namen.length + " sind dabei";
+      $("m-teams").replaceChildren(...(wahl
+        ? wahl.filter(team => team.length || rest.length).map((team, i) => el("section", { class: "mannschaft" }, el("h3", {}, "Team " + (i + 1)), el("ul", { class: "spieler" }, ...team.map(gewaehlt))))
+        : (teams ?? []).map((team, i) => el("section", { class: "mannschaft" }, el("h3", {}, stand.teamnamen[i]), el("ul", { class: "spieler" }, ...team.map(chip))))));
+      $("m-rest-titel").hidden = !(wahl ?? teams) || !rest.length;
+      $("m-liste").replaceChildren(...rest.map(wahl ? waehlbar : chip));
+      for (const id of ["m-los", "m-hand"]) $(id).hidden = !!wahl;
+      for (const id of ["m-naechstes", "m-fertig", "m-abbrechen"]) $(id).hidden = !wahl;
+      $("m-hand").disabled = namen.length < 2 || beschaeftigt;
+      $("m-naechstes").disabled = !wahl?.at(-1).length;
+      $("m-fertig").disabled = rest.length > 0 || fertige.length < 2 || beschaeftigt;
       groessen.forEach((knopf, i) => knopf.setAttribute("aria-pressed", i + 2 === groesse));
-      $("m-hinweis").textContent = teams && geaendert ? "Die Liste hat sich geändert. Am besten neu auslosen."
+      $("m-hinweis").textContent = wahl ? (rest.length ? "Tipp die Namen an, die zusammen spielen." : fertige.length < 2 ? "Es braucht mindestens zwei Teams." : "")
+        : teams && geaendert ? "Die Liste hat sich geändert."
         : namen.length < 2 ? "Es braucht mindestens zwei Namen."
         : teams ? "" : `${namen.length} Namen ergeben ${teamAnzahl(namen.length, groesse)} Teams.`;
       $("m-los").textContent = teams ? "Neu auslosen" : "Teams auslosen";
       $("m-los").className = teams ? "knopf leise" : "knopf"; // nach der Auslosung ist das Turnier der nächste Schritt
       $("m-los").disabled = namen.length < 2 || beschaeftigt;
-      $("m-turnier").hidden = !teams;
+      $("m-turnier").hidden = !teams || !!wahl;
       $("m-turnier").disabled = beschaeftigt;
-      $("m-leeren").hidden = !namen.length && !teams;
+      $("m-leeren").hidden = (!namen.length && !teams) || !!wahl;
       $("m-leeren").disabled = beschaeftigt;
     };
     // Nur die Auslosung bekommt den Übergang, und nicht schon beim Laden der Seite
@@ -686,6 +713,16 @@ function teamsStarten() {
     $("m-titel").focus({ preventScroll: true });
     $("m-titel").scrollIntoView({ block: "start", behavior: ruhig ? "auto" : "smooth" });
   };
+  $("m-hand").onclick = () => { wahl = [[]]; nachTipp(); $("m-titel").scrollIntoView({ block: "start", behavior: ruhig ? "auto" : "smooth" }); };
+  $("m-naechstes").onclick = () => { if (wahl.at(-1).length) wahl.push([]); nachTipp(); };
+  $("m-abbrechen").onclick = () => { wahl = null; malen(); $("m-hand").focus({ preventScroll: true }); };
+  $("m-fertig").onclick = async () => {
+    const teams = wahl.filter(team => team.length), auswahl = wahl;
+    wahl = null; // die Teams kommen gleich über den Kanal zurück, wie nach dem Auslosen
+    if (!await senden({ art: "los", teams, namen: mischen(TEAMNAMEN).slice(0, teams.length) })) { wahl = auswahl; return malen(); }
+    $("m-titel").focus({ preventScroll: true });
+    $("m-titel").scrollIntoView({ block: "start", behavior: ruhig ? "auto" : "smooth" });
+  };
   $("m-turnier").onclick = () => {
     if (!stand.teams) return;
     const laeuft = lies("bierpong-turnier") || turnierStand([...bekannt.values()], Date.now())?.t;
@@ -701,7 +738,7 @@ function teamsStarten() {
 
   const gespeichert = lies(KEY);
   if (Array.isArray(gespeichert)) gespeichert.forEach(merken);
-  document.title = "Teams auslosen – Davids Bierpong";
+  document.title = "Teams – Davids Bierpong";
   zeige("teams");
   malen();
   const lesen = tischHoeren(aufnehmen);
