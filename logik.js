@@ -71,6 +71,27 @@ function kartenText(text, stufe) {
   });
 }
 
+// --- Runde: Der Spielleiter stellt den Härtegrad für alle ein. Der Stand kommt aus dem Netz oder aus dem Speicher des Handys.
+const RUNDEN_DAUER = 12 * 3600 * 1000; // so lange gilt die letzte Einstellung, danach ist wieder alles normal
+// Nur bekannte Stufen, nur bis zum Ablauf. Alles andere zählt als „keine Runde“.
+function gueltigeRunde(wert, jetzt) {
+  if (!wert || typeof wert !== "object" || !(wert.bis > jetzt)) return { stufe: "normal", leiter: "", bis: 0 };
+  const leiter = typeof wert.leiter === "string" && /^[a-z0-9]{8,40}$/.test(wert.leiter) ? wert.leiter : "";
+  return { stufe: gueltigeStufe(wert.stufe), leiter, bis: Math.min(wert.bis, jetzt + RUNDEN_DAUER) };
+}
+// Der Dienst ntfy liefert eine Nachricht pro Zeile. Die letzte Nachricht mit bekannter Stufe ist der Stand der Runde.
+function rundeAusAntwort(text, jetzt) {
+  let stand = gueltigeRunde(null, jetzt);
+  for (const zeile of text.split("\n")) {
+    try {
+      const nachricht = JSON.parse(zeile), inhalt = JSON.parse(nachricht.message);
+      if (nachricht.event !== "message" || inhalt.stufe !== gueltigeStufe(inhalt.stufe)) continue;
+      stand = gueltigeRunde({ stufe: inhalt.stufe, leiter: inhalt.leiter, bis: nachricht.time * 1000 + RUNDEN_DAUER }, jetzt);
+    } catch {} // fremde oder kaputte Zeile: überspringen
+  }
+  return stand;
+}
+
 // Was in einem gescannten Code steht, ist fremde Eingabe: Es zählt nur das Kürzel einer bekannten Kategorie.
 function kategorieAusCode(text, kategorien) {
   try {
@@ -116,4 +137,4 @@ function abprall(b, wo, zufall = Math.random) {
   return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, rundeAusAntwort, kategorieAusCode, abwurf, ballSchritt, landung, abprall };

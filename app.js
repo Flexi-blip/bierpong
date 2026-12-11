@@ -10,7 +10,7 @@ const el = (tag, attrs = {}, ...kinder) => {
 // Der Speicher kann fehlen (privater Modus). Dann läuft alles ohne Gedächtnis weiter.
 const lies = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const merke = (key, wert) => { try { localStorage.setItem(key, JSON.stringify(wert)); } catch {} };
-// Eine frühere Fassung hat den Admin-Schlüssel dauerhaft gespeichert. Diese Kopie wird bei jedem Aufruf gelöscht.
+// Eine frühere Fassung hat hier einen Schlüssel gespeichert, den es nicht mehr gibt. Reste werden bei jedem Aufruf gelöscht.
 try { localStorage.removeItem("bierpong-admin"); } catch {}
 const zeige = id => document.querySelectorAll("main").forEach(m => m.hidden = m.id !== id);
 const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -65,19 +65,16 @@ function ballregen() {
   })();
 }
 
-// ---------- Härtegrad: für alle Handys gleich, umgestellt wird auf der Admin-Seite ----------
-// Er liegt als kleine Datei in einem zweiten Repository. Ist sie nicht erreichbar, gilt der zuletzt bekannte Stand.
-// Unter dieser Adresse veröffentlicht das Repository nur einen der drei erlaubten Werte, nichts anderes.
-const EINSTELLUNG = "/bierpong-einstellung/einstellung.json";
-let stufe = gueltigeStufe(lies("bierpong-stufe"));
-async function holeStufe() {
-  // Kurz nach dem Umstellen kennt das Admin-Handy den neuen Stand schon, die Datei im Netz noch nicht.
-  if (Date.now() < (Number(lies("bierpong-stufe-fest")) || 0)) return;
+// ---------- Runde: Der Spielleiter stellt den Härtegrad für alle Handys ein ----------
+// Der Stand liegt als Nachricht beim freien Dienst ntfy.sh und verfällt dort nach 12 Stunden: Dann ist die Runde vorbei.
+// Es gibt bewusst keinen Schlüssel. Wer diese Adresse kennt, kann den Härtegrad umstellen, mehr nicht.
+const RUNDE = "https://ntfy.sh/bierpong-runde-eeb0e7a145";
+let runde = gueltigeRunde(lies("bierpong-runde"), Date.now());
+async function holeRunde() {
   try {
-    // Die Zahl in der Adresse wechselt alle 20 Sekunden, damit kein Zwischenspeicher einen alten Stand liefert.
-    const antwort = await fetch(`${EINSTELLUNG}?${Math.floor(Date.now() / 20000)}`, { cache: "no-store", signal: AbortSignal.timeout?.(4000) });
-    const neu = antwort.ok && (await antwort.json()).stufe;
-    if (neu === gueltigeStufe(neu)) merke("bierpong-stufe", stufe = neu); // Unbekanntes ändert nichts
+    const antwort = await fetch(RUNDE + "/json?poll=1&since=all", { cache: "no-store", signal: AbortSignal.timeout?.(4000) });
+    if (!antwort.ok) return; // Dienst gestört: es bleibt beim bekannten Stand
+    merke("bierpong-runde", runde = rundeAusAntwort(await antwort.text(), Date.now())); // keine Nachricht mehr da: Runde vorbei
   } catch {} // kein Netz: es bleibt beim bekannten Stand
 }
 
@@ -152,7 +149,7 @@ const k = frage.get("k"), seite = frage.get("p");
 if (k && Object.hasOwn(KATEGORIEN, k) && KATEGORIEN[k].karten.length) karteStarten(k);
 else if (seite === "turnier") turnierStarten();
 else if (seite === "david") davidStarten();
-else if (seite === "admin") adminStarten();
+else if (seite === "spielleiter") spielleiterStarten();
 else startStarten();
 
 // Die Schrift hat eine stufenlose Breite: jede Überschrift so breit stellen, dass ihr längstes Wort gerade in die Zeile passt.
@@ -322,10 +319,10 @@ function karteStarten(k) {
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue("--farbe").trim();
   $("k-symbol").textContent = $("k-symbol2").textContent = sorte.symbol;
   $("k-sorte").textContent = sorte.name;
-  const preis = () => kartenText("{3}", stufe); // Überspringen kostet Schlücke, je nach Härtegrad
+  const preis = () => kartenText("{3}", runde.stufe); // Überspringen kostet Schlücke, je nach Härtegrad
   const malen = () => {
-    zeigeKarte(aktuell[0], kartenText(aktuell[1], stufe));
-    $("k-stufe").textContent = stufe === "normal" ? "" : STUFEN[stufe].name;
+    zeigeKarte(aktuell[0], kartenText(aktuell[1], runde.stufe));
+    $("k-stufe").textContent = runde.stufe === "normal" ? "" : STUFEN[runde.stufe].name;
     $("k-neu").textContent = `Überspringen (kostet ${preis()})`;
   };
   const neueKarte = () => {
@@ -334,9 +331,9 @@ function karteStarten(k) {
     merke(key, gesehen);
     aktuell = sorte.karten[zug.index];
     malen();
-    // Hat der Admin inzwischen umgestellt, ändern sich die Zahlen auf der offenen Karte.
-    const vorher = stufe;
-    holeStufe().then(() => stufe !== vorher && malen());
+    // Hat der Spielleiter inzwischen umgestellt, ändern sich die Zahlen auf der offenen Karte.
+    const vorher = runde.stufe;
+    holeRunde().then(() => runde.stufe !== vorher && malen());
   };
   $("k-scan").onclick = scannerOeffnen;
   $("k-neu").onclick = () => {
@@ -447,72 +444,52 @@ function turnierStarten() {
   zeige("turnier");
 }
 
-// ---------- Admin: Härtegrad für alle umstellen ----------
-function adminStarten() {
-  const API = "https://api.github.com/repos/Flexi-blip/bierpong-einstellung/contents/einstellung.json";
-  const ABSENDER = { name: "Bierpong", email: "73967827+Flexi-blip@users.noreply.github.com" }; // steht in der Änderungsliste des Repositorys
-  // Der Schlüssel steckt im Admin-Code hinter dem #. Er verschwindet aus der Adresse und gilt nur, solange dieser Tab offen ist:
-  // Wer umstellen will, braucht den Admin-Code in der Hand. Dauerhaft bleibt er auf keinem Handy.
-  let schluessel = /^#github_pat_\w+$/.test(location.hash) ? location.hash.slice(1) : null;
-  try {
-    if (schluessel) sessionStorage.setItem("bierpong-admin", schluessel);
-    schluessel ??= sessionStorage.getItem("bierpong-admin");
-  } catch {} // ohne Speicher gilt er bis zum nächsten Laden der Seite
-  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
-  // Ist die Seite schon offen, wenn jemand den Admin-Code scannt, ändert sich nur der Teil hinter dem #: dann neu laden.
-  addEventListener("hashchange", () => location.reload());
-  const abgelehnt = fehler => [401, 403, 404].includes(fehler);
-  const status = text => $("a-status").textContent = text;
+// ---------- Spielleiter: stellt den Härtegrad der Runde für alle um ----------
+function spielleiterStarten() {
+  // Jedes Handy würfelt sich eine Kennung. So weiß die Seite, ob dieses Handy der Spielleiter ist oder ein anderes.
+  let ich = lies("bierpong-ich");
+  if (typeof ich !== "string" || !/^[a-z0-9]{8,40}$/.test(ich)) merke("bierpong-ich", ich = crypto.randomUUID().replaceAll("-", ""));
   let beschaeftigt = false;
-  const github = (methode, daten) => fetch(API, {
-    method: methode,
-    cache: "no-store",
-    headers: { Authorization: "Bearer " + schluessel, Accept: "application/vnd.github+json" },
-    body: daten && JSON.stringify(daten),
-  }).then(antwort => antwort.ok ? antwort.json() : Promise.reject(antwort.status));
 
   function malen() {
-    $("a-stufen").replaceChildren(...Object.entries(STUFEN).map(([id, s]) => {
-      const knopf = el("button", { type: "button", class: "team", "aria-pressed": id === stufe }, el("strong", {}, s.name), el("span", {}, s.kurz));
-      knopf.disabled = !schluessel || beschaeftigt;
-      knopf.onclick = () => setzen(id);
+    const meine = runde.leiter === ich, frei = !runde.leiter;
+    $("l-rolle").textContent = meine ? "Du bist Spielleiter dieser Runde. Tipp auf die Stufe, die für alle gelten soll."
+      : frei ? "Diese Runde hat noch keinen Spielleiter." : "Diese Runde hat schon einen Spielleiter. Nur er stellt um.";
+    $("l-stufen").replaceChildren(...Object.entries(STUFEN).map(([id, s]) => {
+      const knopf = el("button", { type: "button", class: "team", "aria-pressed": id === runde.stufe }, el("strong", {}, s.name), el("span", {}, s.kurz));
+      knopf.disabled = !meine || beschaeftigt;
+      knopf.onclick = () => id !== runde.stufe && senden(id, ich);
       return knopf;
     }));
+    const knopf = $("l-knopf");
+    knopf.textContent = meine ? "Runde beenden" : frei ? "Spielleiter werden" : "Spielleiter übernehmen";
+    knopf.className = frei ? "knopf" : "knopf leise";
+    knopf.disabled = beschaeftigt;
+    knopf.onclick = () => meine ? senden("normal", "") : senden(runde.stufe, ich); // beenden heißt: normal und kein Spielleiter mehr
   }
-  async function setzen(neu) {
-    if (neu === stufe) return;
+  async function senden(stufe, leiter) {
     beschaeftigt = true;
     malen();
-    status("Speichere …");
+    $("l-status").textContent = "";
     try {
-      const { sha } = await github("GET"); // frisch holen, falls ein anderes Admin-Handy dazwischen umgestellt hat
-      await github("PUT", { message: "Härtegrad: " + neu, content: btoa(JSON.stringify({ stufe: neu }) + "\n"), sha, author: ABSENDER, committer: ABSENDER });
-      merke("bierpong-stufe", stufe = neu);
-      merke("bierpong-stufe-fest", Date.now() + 120000);
-      status(`${STUFEN[neu].name} ist gespeichert. Es dauert etwa eine halbe Minute, bis alle Handys damit ziehen.`);
-    } catch (fehler) {
-      status(abgelehnt(fehler) ? "Der Admin-Code gilt nicht mehr. Nichts geändert." : "Das hat nicht geklappt, nichts geändert. Prüf die Verbindung und tipp noch einmal.");
+      const antwort = await fetch(RUNDE, { method: "POST", body: JSON.stringify({ stufe, leiter }) });
+      if (!antwort.ok) throw antwort.status;
+      merke("bierpong-runde", runde = gueltigeRunde({ stufe, leiter, bis: Date.now() + RUNDEN_DAUER }, Date.now())); // gilt sofort, auch wenn das Nachlesen hakt
+      await holeRunde();
+    } catch {
+      $("l-status").textContent = "Das hat nicht geklappt, nichts geändert. Prüf die Verbindung und tipp noch einmal.";
     }
     beschaeftigt = false;
     malen();
-    document.querySelector('#a-stufen [aria-pressed="true"]')?.focus(); // die Knöpfe wurden neu gebaut
+    if (document.activeElement === document.body) document.querySelector('#l-stufen [aria-pressed="true"]:not(:disabled)')?.focus(); // die Knöpfe wurden neu gebaut
   }
 
-  document.title = "Härtegrad – Davids Bierpong";
-  zeige("admin");
+  document.title = "Spielleiter – Davids Bierpong";
+  zeige("spielleiter");
   malen();
-  if (!schluessel) {
-    status("Zum Umstellen brauchst du den Admin-Code. Scanne ihn mit diesem Handy.");
-    holeStufe().then(malen);
-    return;
-  }
-  status("Lade den aktuellen Stand …");
-  github("GET").then(datei => {
-    const wert = JSON.parse(atob(datei.content.replace(/\s/g, ""))).stufe;
-    if (wert === gueltigeStufe(wert)) merke("bierpong-stufe", stufe = wert);
-    status("Tipp auf die Stufe, die ab jetzt für alle gelten soll.");
-  }).catch(fehler => status(abgelehnt(fehler) ? "Der Admin-Code gilt nicht mehr." : "Keine Verbindung. Markiert ist der zuletzt bekannte Stand."))
-    .finally(malen);
+  const nachsehen = () => beschaeftigt || holeRunde().then(malen);
+  nachsehen();
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && nachsehen()); // jemand anderes kann übernommen haben
 }
 
 // ---------- Widmung ----------

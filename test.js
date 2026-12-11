@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU } = require("./karten.js");
-const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode } = require("./logik.js");
+const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, rundeAusAntwort } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -32,6 +32,26 @@ for (const stufe of Object.keys(STUFEN))
       assert.ok(!/[{}]/.test(fertig), `Klammer bleibt stehen in „${titel}“: ${fertig}`);
       assert.ok(fertig.length <= 180, `„${titel}“ ist mit ${fertig.length} Zeichen zu lang für die Karte`);
     }
+
+// Runde: Die letzte gültige Nachricht zählt, Fremdes wird übersprungen, und nach 12 Stunden ist alles wieder normal
+{
+  const jetzt = 1_800_000_000_000, sek = jetzt / 1000, keine = { stufe: "normal", leiter: "", bis: 0 };
+  const zeile = (inhalt, alter = 60, event = "message") => JSON.stringify({ id: "x", time: sek - alter, event, topic: "t", message: typeof inhalt === "string" ? inhalt : JSON.stringify(inhalt) });
+  assert.equal(RUNDEN_DAUER, 12 * 3600 * 1000);
+  assert.deepEqual(rundeAusAntwort("", jetzt), keine, "Keine Nachricht heißt keine Runde");
+  assert.deepEqual(rundeAusAntwort(zeile({ stufe: "eskalativ", leiter: "abc12345" }) + "\n", jetzt), { stufe: "eskalativ", leiter: "abc12345", bis: jetzt - 60000 + RUNDEN_DAUER });
+  const mehrere = [zeile({ stufe: "eskalativ", leiter: "abc12345" }, 300), zeile({ stufe: "entspannt", leiter: "def67890" }, 200), "kein json", zeile("auch kein json", 100),
+    zeile({ stufe: "quatsch", leiter: "abc12345" }, 50), zeile({ stufe: "__proto__" }, 40), zeile({ stufe: "eskalativ" }, 30, "open"), ""].join("\n");
+  assert.deepEqual(rundeAusAntwort(mehrere, jetzt), { stufe: "entspannt", leiter: "def67890", bis: jetzt - 200000 + RUNDEN_DAUER }, "Die letzte gültige Nachricht zählt");
+  assert.deepEqual(rundeAusAntwort(zeile({ stufe: "eskalativ", leiter: "abc12345" }, 13 * 3600), jetzt), keine, "Nach 12 Stunden ist die Runde vorbei");
+  assert.equal(rundeAusAntwort(zeile({ stufe: "eskalativ", leiter: "<script>alert(1)</script>" }), jetzt).leiter, "", "Unsinn als Spielleiter-Kennung");
+  assert.deepEqual(rundeAusAntwort(zeile({ stufe: "normal", leiter: "" }), jetzt), { stufe: "normal", leiter: "", bis: jetzt - 60000 + RUNDEN_DAUER }, "Runde beendet");
+  // Aus dem Speicher des Handys: abgelaufen oder kaputt zählt als keine Runde, die Laufzeit lässt sich nicht verlängern
+  for (const kaputt of [null, undefined, "x", 7, [], {}, { stufe: "eskalativ" }, { stufe: "eskalativ", bis: jetzt - 1 }, { stufe: "eskalativ", bis: "bald" }])
+    assert.deepEqual(gueltigeRunde(kaputt, jetzt), keine, `Runde ${JSON.stringify(kaputt)}`);
+  assert.deepEqual(gueltigeRunde({ stufe: "toString", leiter: 5, bis: jetzt + 1000 }, jetzt), { stufe: "normal", leiter: "", bis: jetzt + 1000 });
+  assert.equal(gueltigeRunde({ stufe: "eskalativ", leiter: "abc12345", bis: jetzt * 2 }, jetzt).bis, jetzt + RUNDEN_DAUER);
+}
 
 // Gescannter Code: Nur das Kürzel einer bekannten Kategorie zählt, alles andere wird abgelehnt
 assert.equal(kategorieAusCode("https://flexi-blip.github.io/bierpong/?k=t", KATEGORIEN), "t");
@@ -130,7 +150,7 @@ assert.equal(sieger({ ...t, tipps: { ...t.tipps, "1-0": "Z" } }, 1, 0), null, "U
 {
   const fs = require("node:fs"), path = require("node:path");
   const liste = JSON.parse(fs.readFileSync(path.join(__dirname, "sw.js"), "utf8").match(/const DATEIEN = (\[[\s\S]*?\]);/)[1].replace(/,\s*\]$/, "]"));
-  const nurZumBauen = /^(\.git|\.nojekyll|README\.md|test\.js|sw\.js|qr-erzeugen\.swift|admin-einrichten\.mjs|qr\/admin\.svg|schrift\/OFL\.txt|fremd\/jsqr-LICENSE\.txt|\.DS_Store)/;
+  const nurZumBauen = /^(\.git|\.nojekyll|README\.md|test\.js|sw\.js|qr-erzeugen\.swift|schrift\/OFL\.txt|fremd\/jsqr-LICENSE\.txt|\.DS_Store)/;
   const vorhanden = fs.readdirSync(__dirname, { recursive: true, withFileTypes: true })
     .filter(eintrag => eintrag.isFile())
     .map(eintrag => path.relative(__dirname, path.join(eintrag.parentPath, eintrag.name)).split(path.sep).join("/"))

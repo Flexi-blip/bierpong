@@ -8,7 +8,7 @@ const DATEIEN = [
   "./", "druck.html", "stil.css", "app.js", "karten.js", "logik.js",
   "manifest.webmanifest", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png",
   "schrift/anybody.woff2", "fremd/jsqr.js",
-  "qr/s.svg", "qr/t.svg", "qr/c.svg", "qr/k.svg", "qr/start.svg", "qr/david.svg",
+  "qr/s.svg", "qr/t.svg", "qr/c.svg", "qr/k.svg", "qr/start.svg", "qr/david.svg", "qr/leiter.svg",
 ];
 
 self.addEventListener("install", e => e.waitUntil(caches.open(SPEICHER).then(speicher => speicher.addAll(DATEIEN)).then(() => self.skipWaiting())));

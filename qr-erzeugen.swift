@@ -1,11 +1,10 @@
-// Erzeugt die sechs QR-Codes als SVG in den Ordner qr/. Aufruf auf dem Mac: swift qr-erzeugen.swift
+// Erzeugt die sieben QR-Codes als SVG in den Ordner qr/. Aufruf auf dem Mac: swift qr-erzeugen.swift
 // Nur nötig, wenn sich die Adresse der Seite ändert. Dann müssen auch alle Sticker neu gedruckt werden.
-// Den Admin-Code erzeugt admin-einrichten.mjs über: swift qr-erzeugen.swift admin
 import CoreImage
 import Foundation
 
 let basis = "https://flexi-blip.github.io/bierpong/"
-let codes = ["s": "?k=s", "t": "?k=t", "c": "?k=c", "k": "?k=k", "start": "", "david": "?p=david"]
+let codes = ["s": "?k=s", "t": "?k=t", "c": "?k=c", "k": "?k=k", "start": "", "david": "?p=david", "leiter": "?p=spielleiter"]
 let rand = 4 // weiße Ruhezone in Modulen, wie der QR-Standard sie verlangt
 
 try FileManager.default.createDirectory(atPath: "qr", withIntermediateDirectories: true)
@@ -51,21 +50,8 @@ func schreibe(_ name: String, _ inhalt: String, korrektur: String) throws -> Int
     return module
 }
 
-if CommandLine.arguments.dropFirst().first == "admin" {
-    // Der Admin-Code enthält den geheimen Schlüssel. Er kommt über die Standardeingabe und wird nicht angezeigt.
-    // qr/admin.svg steht in .gitignore und bleibt auf diesem Mac.
-    let schluessel = (readLine() ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    guard schluessel.range(of: "^github_pat_[A-Za-z0-9_]+$", options: .regularExpression) != nil else {
-        print("Das ist kein GitHub-Schlüssel (er beginnt mit github_pat_).")
-        exit(1)
-    }
-    // Stufe M: Der Code ist lang und klebt flach, nicht auf einem Becher.
-    let module = try schreibe("admin", basis + "?p=admin#" + schluessel, korrektur: "M")
-    print("qr/admin.svg  \(module)x\(module) Module")
-} else {
-    for (name, anhang) in codes.sorted(by: { $0.key < $1.key }) {
-        // Stufe Q: 25 % Fehlerkorrektur, wegen runder und nasser Becher
-        let module = try schreibe(name, basis + anhang, korrektur: "Q")
-        print("qr/\(name).svg  \(module)x\(module) Module  \(basis + anhang)")
-    }
+for (name, anhang) in codes.sorted(by: { $0.key < $1.key }) {
+    // Stufe Q: 25 % Fehlerkorrektur, wegen runder und nasser Becher
+    let module = try schreibe(name, basis + anhang, korrektur: "Q")
+    print("qr/\(name).svg  \(module)x\(module) Module  \(basis + anhang)")
 }

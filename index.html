@@ -49,11 +49,13 @@
       <li><div><strong>Gewinnen</strong> Wer zuerst alle Becher des Gegners getroffen hat, gewinnt. Beim letzten Becher stoßen alle an.</div></li>
     </ol>
     <p>Aufsetzer, Rerack und Nachwurf regelt ihr vor dem Spiel unter euch.</p>
+    <p>Wie viel getrunken wird, bestimmt der Spielleiter: Er stellt die Runde auf entspannt, normal oder eskalativ.</p>
     <p>Jeder Becher und jede Karte geht auch alkoholfrei. Niemand muss trinken.</p>
   </section>
 
   <nav aria-label="Mehr">
     <a class="knopf" href="?p=turnier">Turnierplan öffnen</a>
+    <a class="knopf leise" href="?p=spielleiter">Spielleiter</a>
     <a class="knopf leise" href="druck.html">Sticker drucken</a>
   </nav>
 </main>
@@ -113,14 +115,17 @@
   </nav>
 </main>
 
-<main id="admin" class="platte" hidden>
+<main id="spielleiter" class="platte" hidden>
   <header>
-    <h1>Härtegrad</h1>
-    <p>Die Stufe gilt für alle Karten, die ab jetzt gezogen werden, auf jedem Handy.</p>
+    <h1>Spielleiter</h1>
+    <p>Der Spielleiter stellt den Härtegrad der Runde ein. Er gilt auf jedem Handy für alle Karten, die danach gezogen werden.</p>
   </header>
-  <section aria-label="Stufe wählen">
-    <div id="a-stufen" class="stufen"></div>
-    <p id="a-status" role="status"></p>
+  <section aria-label="Härtegrad der Runde">
+    <p id="l-rolle" role="status"></p>
+    <div id="l-stufen" class="stufen"></div>
+    <button id="l-knopf" class="knopf" type="button"></button>
+    <p id="l-status" class="fehler" role="alert"></p>
+    <p class="klein">Die Runde endet von selbst zwölf Stunden nach der letzten Änderung. Danach gilt wieder normal.</p>
   </section>
   <nav aria-label="Zurück">
     <a class="knopf leise" href="./">Regeln ansehen</a>
