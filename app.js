@@ -10,6 +10,8 @@ const el = (tag, attrs = {}, ...kinder) => {
 // Der Speicher kann fehlen (privater Modus). Dann läuft alles ohne Gedächtnis weiter.
 const lies = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const merke = (key, wert) => { try { localStorage.setItem(key, JSON.stringify(wert)); } catch {} };
+// Eine frühere Fassung hat den Admin-Schlüssel dauerhaft gespeichert. Diese Kopie wird bei jedem Aufruf gelöscht.
+try { localStorage.removeItem("bierpong-admin"); } catch {}
 const zeige = id => document.querySelectorAll("main").forEach(m => m.hidden = m.id !== id);
 const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const brummen = ms => { try { navigator.vibrate?.(ms); } catch {} };
