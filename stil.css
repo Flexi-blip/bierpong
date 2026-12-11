@@ -88,7 +88,11 @@ p:last-child { margin-bottom: 0; }
 .knopf:disabled { opacity: .45; scale: none; cursor: default; }
 .knopf.leise { background: none; color: inherit; box-shadow: inset 0 0 0 3px currentColor; }
 .knopf.dunkel { background: var(--tinte); color: var(--weiss); }
+#m-turnier { margin-bottom: 1.25rem; }
 .knopf + .knopf { margin-top: .75rem; }
+.knopf small { display: block; font: 600 .9375rem/1.3 system-ui, sans-serif; } /* zweite Zeile: was der Knopf kostet */
+/* Für Seltenes und Endgültiges: nur Text, kein Rahmen */
+.knopf.text { padding-block: .75rem; background: none; color: inherit; font: 600 1rem/1.3 system-ui, sans-serif; text-decoration: underline; text-underline-offset: .2em; }
 input, textarea, select { -webkit-user-select: text; user-select: text; }
 #installieren-tipp:empty { display: none; }
 #installieren-tipp { margin-top: .75rem; text-align: center; }
@@ -411,7 +415,7 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .spielkarte.zu { border: var(--linie); background: repeating-linear-gradient(45deg, var(--platte-tief) 0 .35rem, var(--licht) .35rem .7rem); }
 #b-tisch h3 { margin-bottom: .5rem; }
 /* Startseite: Nach dem Mischen hüpfen die Becher kurz */
-#mischen { margin-bottom: .25rem; }
+#mischen { width: auto; margin-bottom: .25rem; padding: .7rem 1.1rem; font-size: 1rem; } /* klein gehalten: Das Dreieck ist die Hauptsache */
 .becher.gemischt { animation: platsch .4s; }
 @media (prefers-reduced-motion: reduce) { .rad { transition: none; } }
 .ergebnis, .wettliste, .rang { margin: 0 0 1rem; padding: 0; list-style: none; }

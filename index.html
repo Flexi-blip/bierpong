@@ -103,7 +103,7 @@
   </form>
   <section id="t-plan" aria-label="Spiele" hidden>
     <p id="t-sieger" class="sieger" role="status" hidden></p>
-    <p>Sieger antippen.</p>
+    <p id="t-tipp">Sieger antippen.</p>
     <div id="t-baum"></div>
     <button id="t-neu" class="knopf leise" type="button">Neues Turnier starten</button>
   </section>
@@ -119,7 +119,7 @@
     </div>
   </header>
   <form id="w-form">
-    <label for="w-name">Wer wettet auf diesem Handy?</label>
+    <label for="w-name" id="w-name-titel">Wer wettet auf diesem Handy?</label>
     <div class="zeile">
       <input id="w-name" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-describedby="w-fehler">
       <button class="knopf">Hinzufügen</button>
@@ -211,6 +211,7 @@
     <ul id="m-liste" class="spieler"></ul>
   </section>
   <section aria-label="Teams bilden">
+    <button id="m-turnier" class="knopf" type="button" hidden>Turnier mit diesen Teams starten</button>
     <h3 id="m-groesse-titel">Teamgröße</h3>
     <div id="m-groesse" class="stufen zwei" role="group" aria-labelledby="m-groesse-titel"></div>
     <p id="m-hinweis" role="status"></p>
@@ -219,9 +220,8 @@
     <button id="m-naechstes" class="knopf leise" type="button" hidden>Nächstes Team</button>
     <button id="m-fertig" class="knopf" type="button" hidden>Fertig</button>
     <button id="m-abbrechen" class="knopf leise" type="button" hidden>Abbrechen</button>
-    <button id="m-turnier" class="knopf" type="button" hidden>Turnier mit diesen Teams starten</button>
     <p id="m-status" class="fehler" role="alert"></p>
-    <button id="m-leeren" class="knopf leise" type="button">Alle Namen löschen</button>
+    <button id="m-leeren" class="knopf text" type="button">Alle Namen löschen</button>
   </section>
 </main>
 

@@ -433,7 +433,7 @@ function karteStarten(k) {
   const malen = () => {
     zeigeKarte(aktuell[0], kartenText(aktuell[1], runde.stufe));
     $("k-stufe").textContent = runde.stufe === "normal" ? "" : STUFEN[runde.stufe].name;
-    $("k-neu").textContent = `Überspringen (kostet ${preis()})`;
+    $("k-neu").replaceChildren("Überspringen ", el("small", {}, `kostet ${preis()}`));
   };
   const neueKarte = () => {
     const zug = zieheKarte(sorte.karten.length, Array.isArray(gesehen) ? gesehen : []);
@@ -537,6 +537,7 @@ function turnierStarten() {
     $("t-baum").replaceChildren(...baum);
     const gesamt = sieger(t, rundenAnzahl(t) - 1, 0);
     $("t-sieger").hidden = !gesamt;
+    $("t-tipp").hidden = !!gesamt;
     $("t-sieger").textContent = gesamt ? `🏆 Turniersieger: ${gesamt}` : "";
     if (bereit && gesamt && gesamt !== gefeiert) { ballregen(); brummen([40, 60, 40]); }
     gefeiert = gesamt;
@@ -650,7 +651,7 @@ function teamsStarten() {
     const zeichnen = () => {
       const { namen, teams, geaendert } = stand, imTeam = new Set((wahl ?? teams ?? []).flat().map(name => name.toLowerCase()));
       const rest = namen.filter(name => !imTeam.has(name.toLowerCase())), fertige = wahl?.filter(team => team.length) ?? [];
-      $("m-titel").textContent = wahl ? "Teams einteilen" : teams ? "Teams" : !namen.length ? "Noch niemand dabei" : namen.length === 1 ? "1 ist dabei" : namen.length + " sind dabei";
+      $("m-titel").textContent = wahl ? "Teams einteilen" : teams ? "Aufstellung" : !namen.length ? "Noch niemand dabei" : namen.length === 1 ? "1 ist dabei" : namen.length + " sind dabei";
       $("m-teams").replaceChildren(...(wahl
         ? wahl.filter(team => team.length || rest.length).map((team, i) => el("section", { class: "mannschaft" }, el("h3", {}, "Team " + (i + 1)), el("ul", { class: "spieler" }, ...team.map(gewaehlt))))
         : (teams ?? []).map((team, i) => el("section", { class: "mannschaft" }, el("h3", {}, stand.teamnamen[i]), el("ul", { class: "spieler" }, ...team.map(chip))))));
@@ -965,6 +966,10 @@ function wettenStarten() {
     let jubel = false;
 
     // --- Treffer-Wette
+    // Das Namensfeld steht oben, bis der erste Name da ist. Danach rückt es zur Rangliste, die Spiele kommen zuerst.
+    const form = $("w-form"), davor = konten.length ? $("w-rang").closest("section") : document.querySelector("#wetten > header").nextElementSibling;
+    if (davor !== form && form.nextElementSibling !== davor) davor.before(form);
+    $("w-name-titel").textContent = konten.length ? "Noch jemand auf diesem Handy?" : "Wer wettet auf diesem Handy?";
     $("w-leer").hidden = konten.length > 0;
     $("w-konten").replaceChildren(...konten.map(kontoKasten));
     const letzter = Math.max(...treffer);
@@ -980,7 +985,7 @@ function wettenStarten() {
 
     // --- Casino
     $("c-konten").replaceChildren(...konten.map(casinoKasten));
-    $("c-regel").textContent = kartenText(`Rot oder Schwarz bringt ${FELDER.rot.punkte} Punkte, ein Dutzend ${FELDER.d1.punkte}, die Null ${FELDER.zero.punkte}. Daneben heißt {1} trinken.`, runde.stufe);
+    $("c-regel").textContent = kartenText("Daneben heißt {1} trinken.", runde.stufe); // was ein Feld bringt, steht auf seinem Knopf
     kesselMalen();
     const spielt = spieler();
     $("c-wer").replaceChildren(...konten.map(k => { const wahl = el("option", {}, k.name); wahl.selected = k === spielt; return wahl; }));
