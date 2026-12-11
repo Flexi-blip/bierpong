@@ -1,5 +1,6 @@
 // Erzeugt die sechs QR-Codes als SVG in den Ordner qr/. Aufruf auf dem Mac: swift qr-erzeugen.swift
 // Nur nötig, wenn sich die Adresse der Seite ändert. Dann müssen auch alle Sticker neu gedruckt werden.
+// Den Admin-Code erzeugt admin-einrichten.mjs über: swift qr-erzeugen.swift admin
 import CoreImage
 import Foundation
 
@@ -10,10 +11,11 @@ let rand = 4 // weiße Ruhezone in Modulen, wie der QR-Standard sie verlangt
 try FileManager.default.createDirectory(atPath: "qr", withIntermediateDirectories: true)
 let kontext = CIContext()
 
-for (name, anhang) in codes.sorted(by: { $0.key < $1.key }) {
+// Schreibt einen QR-Code als SVG und gibt zurück, wie viele Module er breit ist.
+func schreibe(_ name: String, _ inhalt: String, korrektur: String) throws -> Int {
     let filter = CIFilter(name: "CIQRCodeGenerator")!
-    filter.setValue((basis + anhang).data(using: .utf8)!, forKey: "inputMessage")
-    filter.setValue("Q", forKey: "inputCorrectionLevel") // 25 % Fehlerkorrektur, wegen runder und nasser Becher
+    filter.setValue(inhalt.data(using: .utf8)!, forKey: "inputMessage")
+    filter.setValue(korrektur, forKey: "inputCorrectionLevel")
     let bild = filter.outputImage!
     let cg = kontext.createCGImage(bild, from: bild.extent)!
 
@@ -46,5 +48,24 @@ for (name, anhang) in codes.sorted(by: { $0.key < $1.key }) {
 
     """
     try svg.write(toFile: "qr/\(name).svg", atomically: true, encoding: .utf8)
-    print("qr/\(name).svg  \(module)x\(module) Module  \(basis + anhang)")
+    return module
+}
+
+if CommandLine.arguments.dropFirst().first == "admin" {
+    // Der Admin-Code enthält den geheimen Schlüssel. Er kommt über die Standardeingabe und wird nicht angezeigt.
+    // qr/admin.svg steht in .gitignore und bleibt auf diesem Mac.
+    let schluessel = (readLine() ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    guard schluessel.range(of: "^github_pat_[A-Za-z0-9_]+$", options: .regularExpression) != nil else {
+        print("Das ist kein GitHub-Schlüssel (er beginnt mit github_pat_).")
+        exit(1)
+    }
+    // Stufe M: Der Code ist lang und klebt flach, nicht auf einem Becher.
+    let module = try schreibe("admin", basis + "?p=admin#" + schluessel, korrektur: "M")
+    print("qr/admin.svg  \(module)x\(module) Module")
+} else {
+    for (name, anhang) in codes.sorted(by: { $0.key < $1.key }) {
+        // Stufe Q: 25 % Fehlerkorrektur, wegen runder und nasser Becher
+        let module = try schreibe(name, basis + anhang, korrektur: "Q")
+        print("qr/\(name).svg  \(module)x\(module) Module  \(basis + anhang)")
+    }
 }

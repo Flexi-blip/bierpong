@@ -4,6 +4,10 @@
 // Karte hinzufügen: eine neue Zeile nach dem Muster  ["Titel", "Was passiert."],  einfügen.
 // Karte löschen: die ganze Zeile entfernen.
 //
+// Schlücke stehen als Zahl in geschweiften Klammern: {2} wird auf der Karte zu „2 Schlücke“, {1} zu „einen Schluck“.
+// Der Härtegrad rechnet diese Zahlen um: entspannt die Hälfte, eskalativ das Doppelte.
+// Der Satz muss deshalb mit „einen Schluck“ genauso stimmen wie mit „4 Schlücke“.
+//
 // „Du“ ist, wer den getroffenen Becher trinkt. „Der Werfer“ ist, wer getroffen hat.
 // Die vier Kürzel s, t, c, k stecken in den gedruckten QR-Codes und dürfen nicht umbenannt werden.
 
@@ -11,18 +15,18 @@ const KATEGORIEN = {
   s: {
     name: "Schluck",
     symbol: "🍺",
-    kurz: "Schlücke verteilen und einsammeln",
+    kurz: "Schlücke verteilen, verwetten und einsammeln",
     karten: [
-      ["Verteiler", "Verteile 3 Schlücke an wen du willst. Du darfst sie auch aufteilen."],
-      ["Trinkbuddy", "Wähle jemanden aus. Bis zum Spielende trinkt die Person jedes Mal mit, wenn du trinkst."],
-      ["Geteiltes Leid", "Der Werfer trinkt einen Schluck mit dir mit."],
-      ["Trefferprämie", "Alle, die in diesem Spiel schon einen Becher getroffen haben, trinken einen Schluck."],
-      ["Prost", "Alle am Tisch stoßen an und trinken einen Schluck, auch die Zuschauer."],
-      ["Schere, Stein, Papier", "Fordere jemanden vom Gegnerteam heraus. Wer verliert, trinkt 2 Schlücke."],
-      ["Küken", "Die jüngste Person am Tisch trinkt 2 Schlücke."],
-      ["Kategorie", "Nenne eine Kategorie, zum Beispiel Automarken. Reihum sagt jeder einen Begriff. Wer hängt oder etwas wiederholt, trinkt 2 Schlücke."],
-      ["Daumenmeister", "Leg bis zum Spielende irgendwann unauffällig den Daumen auf die Tischkante. Wer es als Letzter nachmacht, trinkt 2 Schlücke."],
-      ["Volkes Stimme", "Auf drei zeigen alle gleichzeitig auf eine Person. Wer die meisten Finger abbekommt, trinkt 2 Schlücke."],
+      ["Verteiler", "Verteile {3} an wen du willst. Aufteilen ist erlaubt."],
+      ["Trinkbuddy", "Wähle jemanden aus. Bis zum Spielende trinkt die Person jedes Mal {1} mit, wenn du trinkst."],
+      ["Retoure", "Der Werfer trinkt {2}. Treffen hat seinen Preis."],
+      ["Trefferprämie", "Alle, die in diesem Spiel schon einen Becher getroffen haben, trinken {1}."],
+      ["Prost", "Alle am Tisch stoßen an und trinken {1}, auch die Zuschauer. Wer dabei nicht in die Augen schaut, trinkt noch {1}."],
+      ["Schere, Stein, Papier", "Fordere jemanden vom Gegnerteam heraus. Wer verliert, trinkt {2}."],
+      ["Doppelt oder nichts", "Wirf sofort einen Ball, er zählt nicht fürs Spiel. Triffst du, trinkt der Werfer {4}. Wenn nicht, trinkst du {2} extra."],
+      ["Wette", "Tipp ab, ob der nächste Wurf des Gegnerteams trifft. Liegst du richtig, verteilst du {3}. Liegst du falsch, trinkst du {2}."],
+      ["Schulden", "Der Werfer schuldet dir {2}. Wann er trinkt, bestimmst du, zum Beispiel direkt vor seinem Wurf."],
+      ["Nachlegen", "Der Werfer muss nachlegen: Trifft sein nächster Wurf nicht, trinkt er {2}."],
     ],
   },
   t: {
@@ -33,13 +37,13 @@ const KATEGORIEN = {
       ["Schwache Hand", "Das Gegnerteam wirft seinen nächsten Zug mit der schwachen Hand."],
       ["Blindwurf", "Der Werfer macht seinen nächsten Wurf mit geschlossenen Augen."],
       ["Bonuswurf", "Du darfst sofort einmal werfen, zusätzlich zu eurem normalen Zug."],
-      ["Aufsetzer", "Dein nächster Wurf muss einmal auf dem Tisch aufsetzen. Trifft er, suchst du einen zweiten Becher aus, der auch weg muss."],
-      ["Flamingo", "Das Gegnerteam wirft seinen nächsten Zug auf einem Bein."],
-      ["Störsender", "Beim nächsten Zug des Gegnerteams darfst du ablenken, wie du willst. Ball und Becher bleiben tabu."],
-      ["Hinterm Rücken", "Dein nächster Wurf geht hinter dem Rücken durch. Trifft er, trinkt das ganze Gegnerteam einen Schluck extra."],
-      ["Rerack", "Dein Team darf die Becher des Gegners einmal neu zusammenschieben."],
-      ["Duell", "Du und der Werfer werft je einen Ball auf die Becher des anderen. Trifft nur einer, trinkt der andere 2 Schlücke."],
-      ["Ansage", "Sag vor deinem nächsten Wurf, welchen Becher du triffst. Stimmt es, stellt dein Team einen eigenen Becher zurück auf den Tisch."],
+      ["Aufsetzer", "Dein nächster Wurf muss einmal auf dem Tisch aufsetzen, wegschlagen ist verboten. Trifft er, fliegt ein zweiter Becher deiner Wahl raus."],
+      ["Fernwurf", "Das Gegnerteam wirft seinen nächsten Zug einen großen Schritt weiter hinten."],
+      ["Torwart", "Beim nächsten Zug des Gegnerteams darfst du einen Ball aus der Luft wegschlagen."],
+      ["Hinterm Rücken", "Dein nächster Wurf geht hinter dem Rücken durch. Trifft er, trinkt jeder im Gegnerteam {3} extra."],
+      ["Rerack", "Dein Team darf einmal in diesem Spiel die Becher des Gegners neu zusammenschieben. Wann, entscheidet ihr."],
+      ["Duell", "Du und der Werfer werft auf drei gleichzeitig je einen Ball. Treffer zählen normal. Trifft nur einer, trinkt der andere {2} extra."],
+      ["Ansage", "Sag vor deinem nächsten Wurf an, welchen Becher du triffst. Stimmt es, kommt einer eurer Becher zurück auf den Tisch."],
     ],
   },
   c: {
@@ -47,16 +51,16 @@ const KATEGORIEN = {
     symbol: "🃏",
     kurz: "Regeln, die das Spiel umwerfen",
     karten: [
-      ["Neue Regel", "Erfinde eine Regel, die bis zum Spielende gilt. Wer sie bricht, trinkt einen Schluck."],
+      ["Neue Regel", "Erfinde eine Regel, die bis zum Spielende für alle gilt, auch für dich. Wer sie bricht, trinkt {1}."],
       ["Stehaufbecher", "Trink den Becher aus, füll ihn nach und stell ihn zurück. Er ist wieder im Spiel."],
       ["Seitenwechsel", "Beide Teams tauschen die Tischseite und spielen mit den Bechern des anderen weiter."],
-      ["Verbotenes Wort", "Bestimme ein Wort, das bis zum Spielende verboten ist. Wer es sagt, trinkt einen Schluck."],
-      ["Flüsterrunde", "Bis zum nächsten Treffer wird nur geflüstert. Wer laut wird, trinkt einen Schluck."],
-      ["Akzent", "Such einen Akzent aus. Bis zum nächsten Treffer sprechen alle Spieler so. Wer rausfällt, trinkt einen Schluck."],
-      ["Becherklau", "Schere, Stein, Papier gegen den Werfer. Gewinnst du, trinkt das Gegnerteam einen seiner eigenen Becher und stellt ihn weg. Verlierst du, trinkst du 2 Schlücke extra."],
+      ["Verbotenes Wort", "Bestimme ein Wort, das bis zum Spielende verboten ist. Wer es sagt, trinkt {1}."],
+      ["Doppelt zählt", "Der nächste Treffer zählt doppelt: Wer getroffen wird, verliert zwei Becher. Den zweiten sucht der Werfer aus."],
+      ["Falsche Hand", "Bis zum nächsten Treffer werfen alle Spieler mit der schwachen Hand."],
+      ["Becherklau", "Schere, Stein, Papier gegen den Werfer. Gewinnst du, trinkt das Gegnerteam einen seiner eigenen Becher und stellt ihn weg. Verlierst du, trinkst du {2} extra."],
       ["Rollentausch", "Diesen Becher trinkt der Werfer, nicht du."],
-      ["Kompliment", "Bis zum Spielende macht jeder vor seinem Wurf dem Gegner ein Kompliment. Wer es vergisst, trinkt einen Schluck."],
-      ["Zeitlupe", "Bis zum nächsten Treffer bewegen sich alle Spieler in Zeitlupe. Wer normal schnell ist, trinkt einen Schluck."],
+      ["Randvoll", "Füll einen Becher auf der Seite des Gegnerteams bis zum Rand auf. Den müssen sie austrinken, sobald ihr ihn trefft."],
+      ["Streuung", "Zieh die Becher deines Teams auseinander. Zwischen allen Bechern ist ab jetzt eine Handbreit Platz."],
     ],
   },
   k: {
@@ -64,16 +68,16 @@ const KATEGORIEN = {
     symbol: "👑",
     kurz: "Sonderrechte für alle, die ihn trinken",
     karten: [
-      ["Majestät", "Bis zum Spielende sprechen dich alle mit „Majestät“ an. Wer es vergisst, trinkt einen Schluck."],
-      ["Dekret", "Bestimme eine Person, die sofort 3 Schlücke trinkt."],
-      ["Hofnarr", "Ernenne einen Hofnarren. Er oder sie holt dir bis zum Spielende die Bälle zurück."],
-      ["Mundschenk", "Ernenne jemanden, der bis zum Spielende deine Becher auffüllt."],
-      ["Begnadigung", "Du darfst einmal einen Becher oder eine Karte ablehnen, für dich oder für jemand anderen. Mach einen Screenshot als Beweis."],
-      ["Königsschuss", "Du wirfst sofort einen Extraball. Trifft er, suchst du einen zweiten Becher aus, der auch weg muss."],
-      ["Steuern", "Alle Spieler zahlen dir Steuern: Jeder trinkt einen Schluck, nur du nicht."],
-      ["Thronrede", "Halte einen Trinkspruch, der mindestens zehn Sekunden dauert. Danach trinken alle einen Schluck."],
-      ["Königsduell", "Fordere jemanden zu Schere, Stein, Papier heraus. Wer zuerst zwei Runden gewinnt, siegt. Wer verliert, trinkt 3 Schlücke."],
-      ["Verneigung", "Das Gegnerteam verneigt sich vor dir und wirft seinen nächsten Zug mit der schwachen Hand."],
+      ["Königsschuss", "Du wirfst sofort einen Extraball. Trifft er, fliegt ein zweiter Becher deiner Wahl raus."],
+      ["Dekret", "Verteile {5}, wie du willst. Wer sich beschwert, bekommt {1} dazu."],
+      ["Immunität", "Der nächste Treffer auf deiner Tischseite zählt nicht. Der Becher bleibt stehen, niemand trinkt."],
+      ["Enteignung", "Das Gegnerteam nimmt sofort einen seiner Becher vom Tisch und trinkt ihn. Welchen, bestimmst du."],
+      ["Königsbonus", "Bis zum Spielende trinkt bei jedem deiner Treffer jeder im Gegnerteam {1} extra."],
+      ["Veto", "Du darfst einmal in diesem Spiel eine gezogene Karte für ungültig erklären, deine oder eine fremde. Mach einen Screenshot als Beweis."],
+      ["Steuern", "Alle außer dir zahlen Steuern, auch die Zuschauer: Jeder trinkt {1}. Wer als Letzter trinkt, zahlt doppelt."],
+      ["Thronstreit", "Das Team, das den nächsten Becher trifft, gewinnt den Thron. Beim anderen Team trinkt jeder {2}."],
+      ["Vorkoster", "Bestimme einen Vorkoster. Bis zum Spielende trinkt er oder sie alle Schlücke, die dir eine Karte aufbrummt. Deine Becher trinkst du selbst."],
+      ["Balldienst", "Bestimme jemanden zum Balldienst. Er oder sie holt dir bis zum Spielende alle Bälle zurück."],
     ],
   },
 };

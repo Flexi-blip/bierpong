@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU } = require("./karten.js");
-const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger } = require("./logik.js");
+const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -15,6 +15,33 @@ for (const [k, kat] of Object.entries(KATEGORIEN)) {
   const titel = kat.karten.map(karte => karte[0]);
   assert.equal(new Set(titel).size, titel.length, `Doppelter Kartentitel in ${k}`);
 }
+
+// Härtegrad: Schluckzahlen werden umgerechnet, einer heißt „einen Schluck“, es bleibt nie eine Klammer stehen
+assert.deepEqual(Object.keys(STUFEN), ["entspannt", "normal", "eskalativ"]);
+assert.equal(kartenText("Trink {1}, verteile {2}, {3} und {5}.", "normal"), "Trink einen Schluck, verteile 2 Schlücke, 3 Schlücke und 5 Schlücke.");
+assert.equal(kartenText("Trink {1}, verteile {2}, {3} und {5}.", "entspannt"), "Trink einen Schluck, verteile einen Schluck, 2 Schlücke und 3 Schlücke.");
+assert.equal(kartenText("Trink {1}, verteile {2}, {3} und {5}.", "eskalativ"), "Trink 2 Schlücke, verteile 4 Schlücke, 6 Schlücke und 10 Schlücke.");
+for (const kaputt of [undefined, null, "", "toString", "__proto__", 7, {}]) {
+  assert.equal(gueltigeStufe(kaputt), "normal", `Stufe ${String(kaputt)} muss als normal zählen`);
+  assert.equal(kartenText("{2}", kaputt), "2 Schlücke");
+}
+for (const stufe of Object.keys(STUFEN))
+  for (const kat of Object.values(KATEGORIEN))
+    for (const [titel, text] of kat.karten) {
+      const fertig = kartenText(text, stufe);
+      assert.ok(!/[{}]/.test(fertig), `Klammer bleibt stehen in „${titel}“: ${fertig}`);
+      assert.ok(fertig.length <= 180, `„${titel}“ ist mit ${fertig.length} Zeichen zu lang für die Karte`);
+    }
+
+// Gescannter Code: Nur das Kürzel einer bekannten Kategorie zählt, alles andere wird abgelehnt
+assert.equal(kategorieAusCode("https://flexi-blip.github.io/bierpong/?k=t", KATEGORIEN), "t");
+assert.equal(kategorieAusCode("https://flexi-blip.github.io/bierpong/?p=david", KATEGORIEN), null);
+assert.equal(kategorieAusCode("https://flexi-blip.github.io/bierpong/?k=toString", KATEGORIEN), null);
+assert.equal(kategorieAusCode("https://flexi-blip.github.io/bierpong/?k=", KATEGORIEN), null);
+assert.equal(kategorieAusCode("https://boese.example/?k=s", KATEGORIEN), "s", "Fremde Adresse: Es zählt nur das Kürzel, geöffnet wird die eigene Seite");
+assert.equal(kategorieAusCode("javascript:alert(1)//?k=s", KATEGORIEN), null);
+assert.equal(kategorieAusCode("WIFI:S:Party;;", KATEGORIEN), null);
+assert.equal(kategorieAusCode("", KATEGORIEN), null);
 
 // Aufbau: zehn Becher, nur bekannte Kategorien
 const becher = [...AUFBAU.join("")];
@@ -103,7 +130,7 @@ assert.equal(sieger({ ...t, tipps: { ...t.tipps, "1-0": "Z" } }, 1, 0), null, "U
 {
   const fs = require("node:fs"), path = require("node:path");
   const liste = JSON.parse(fs.readFileSync(path.join(__dirname, "sw.js"), "utf8").match(/const DATEIEN = (\[[\s\S]*?\]);/)[1].replace(/,\s*\]$/, "]"));
-  const nurZumBauen = /^(\.git|\.nojekyll|README\.md|test\.js|sw\.js|qr-erzeugen\.swift|schrift\/OFL\.txt|\.DS_Store)/;
+  const nurZumBauen = /^(\.git|\.nojekyll|README\.md|test\.js|sw\.js|qr-erzeugen\.swift|admin-einrichten\.mjs|qr\/admin\.svg|schrift\/OFL\.txt|fremd\/jsqr-LICENSE\.txt|\.DS_Store)/;
   const vorhanden = fs.readdirSync(__dirname, { recursive: true, withFileTypes: true })
     .filter(eintrag => eintrag.isFile())
     .map(eintrag => path.relative(__dirname, path.join(eintrag.parentPath, eintrag.name)).split(path.sep).join("/"))

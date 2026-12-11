@@ -63,6 +63,85 @@ function ballregen() {
   })();
 }
 
+// ---------- Härtegrad: für alle Handys gleich, umgestellt wird auf der Admin-Seite ----------
+// Er liegt als kleine Datei in einem zweiten Repository. Ist sie nicht erreichbar, gilt der zuletzt bekannte Stand.
+const EINSTELLUNG = "/bierpong-einstellung/einstellung.json";
+let stufe = gueltigeStufe(lies("bierpong-stufe"));
+async function holeStufe() {
+  // Kurz nach dem Umstellen kennt das Admin-Handy den neuen Stand schon, die Datei im Netz noch nicht.
+  if (Date.now() < (Number(lies("bierpong-stufe-fest")) || 0)) return;
+  try {
+    // Die Zahl in der Adresse wechselt alle 20 Sekunden, damit kein Zwischenspeicher einen alten Stand liefert.
+    const antwort = await fetch(`${EINSTELLUNG}?${Math.floor(Date.now() / 20000)}`, { cache: "no-store", signal: AbortSignal.timeout?.(4000) });
+    const neu = antwort.ok && (await antwort.json()).stufe;
+    if (neu === gueltigeStufe(neu)) merke("bierpong-stufe", stufe = neu); // Unbekanntes ändert nichts
+  } catch {} // kein Netz: es bleibt beim bekannten Stand
+}
+
+// ---------- Scanner: liest den Code eines Bechers mit der Kamera, ohne die Seite zu verlassen ----------
+// Liefert eine Funktion, die im Kamerabild nach einem QR-Code sucht.
+async function qrLeser() {
+  try {
+    // Android und Chrome bringen einen Leser mit.
+    if ((await window.BarcodeDetector?.getSupportedFormats())?.includes("qr_code")) {
+      const eingebaut = new BarcodeDetector({ formats: ["qr_code"] });
+      return async video => (await eingebaut.detect(video))[0]?.rawValue;
+    }
+  } catch {}
+  // iPhones nicht: Dort liest die Bibliothek jsQR das Bild aus. Sie wird erst jetzt geladen.
+  if (!window.jsQR) await new Promise((geladen, fehler) => {
+    const skript = el("script", { src: "fremd/jsqr.js" });
+    skript.onload = geladen;
+    skript.onerror = fehler;
+    document.head.append(skript);
+  });
+  const leinwand = document.createElement("canvas"), bild = leinwand.getContext("2d", { willReadFrequently: true });
+  return video => {
+    const faktor = Math.min(1, 640 / Math.min(video.videoWidth, video.videoHeight)); // kleineres Bild, schnelleres Lesen
+    leinwand.width = video.videoWidth * faktor;
+    leinwand.height = video.videoHeight * faktor;
+    bild.drawImage(video, 0, 0, leinwand.width, leinwand.height);
+    const { data, width, height } = bild.getImageData(0, 0, leinwand.width, leinwand.height);
+    return jsQR(data, width, height, { inversionAttempts: "dontInvert" })?.data;
+  };
+}
+async function scannerOeffnen() {
+  const dialog = $("scanner"), video = $("sc-video"), status = $("sc-status");
+  if (dialog.open) return;
+  let strom = null;
+  status.textContent = "Halte den Code des getroffenen Bechers in den Rahmen.";
+  // Geht der Scan nicht (nasser Sticker, keine Kamera), zieht ein Tipp auf die Becherfarbe dieselbe Karte.
+  $("sc-becher").replaceChildren(...Object.entries(KATEGORIEN).map(([k, sorte]) =>
+    el("a", { class: "becher " + k, href: "?k=" + k, "aria-label": sorte.name + ": Karte ziehen" }, el("span", { "aria-hidden": "true" }, sorte.symbol))));
+  dialog.showModal();
+  dialog.addEventListener("close", () => {
+    strom?.getTracks().forEach(spur => spur.stop()); // Kamera wieder freigeben
+    video.srcObject = null;
+  }, { once: true });
+  try {
+    const kamera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    if (!dialog.open) return kamera.getTracks().forEach(spur => spur.stop()); // inzwischen abgebrochen
+    video.srcObject = strom = kamera;
+    await video.play();
+    const lesen = await qrLeser();
+    while (dialog.open) {
+      let text = null;
+      try { text = await lesen(video); } catch {} // ein Bild ohne Ergebnis ist kein Fehler
+      const k = text && kategorieAusCode(text, KATEGORIEN);
+      if (k) {
+        brummen(25);
+        dialog.close();
+        location.href = "?k=" + k; // immer die eigene Seite, egal was im Code steht
+        return;
+      }
+      if (text) status.textContent = "Das ist kein Becher-Code. Halte einen Becher in den Rahmen.";
+      await new Promise(weiter => setTimeout(weiter, 120));
+    }
+  } catch {
+    status.textContent = "Der Scanner startet nicht. Erlaube den Zugriff auf die Kamera oder tipp unten die Farbe des Bechers an.";
+  }
+}
+
 // ---------- Welche Seite? ----------
 const frage = new URLSearchParams(location.search);
 const k = frage.get("k"), seite = frage.get("p");
@@ -70,6 +149,7 @@ const k = frage.get("k"), seite = frage.get("p");
 if (k && Object.hasOwn(KATEGORIEN, k) && KATEGORIEN[k].karten.length) karteStarten(k);
 else if (seite === "turnier") turnierStarten();
 else if (seite === "david") davidStarten();
+else if (seite === "admin") adminStarten();
 else startStarten();
 
 // Die Schrift hat eine stufenlose Breite: jede Überschrift so breit stellen, dass ihr längstes Wort gerade in die Zeile passt.
@@ -91,6 +171,8 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 
 // ---------- Startseite ----------
 function startStarten() {
+  $("s-scan").onclick = scannerOeffnen;
+  $("s-admin").hidden = !lies("bierpong-admin"); // nur auf Handys, die den Admin-Code schon gescannt haben
   const proSeite = k => AUFBAU.join("").split(k).length - 1;
   $("rack").append(...AUFBAU.map(reihe => el("div", { class: "reihe" }, ...[...reihe].map(k =>
     el("a", { class: "becher " + k, href: "?k=" + k, "data-k": k, "aria-label": KATEGORIEN[k].name + ": Karte ziehen" },
@@ -232,23 +314,35 @@ function zeigeKarte(titel, text) {
 }
 function karteStarten(k) {
   const sorte = KATEGORIEN[k], key = "bierpong-gesehen-" + k, karte = $("k-karte");
-  let gesehen = lies(key), unterwegs = false;
+  let gesehen = lies(key), unterwegs = false, aktuell;
   document.body.className = k;
   document.title = sorte.name + " – Davids Bierpong";
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue("--farbe").trim();
   $("k-symbol").textContent = $("k-symbol2").textContent = sorte.symbol;
   $("k-sorte").textContent = sorte.name;
-  const ziehen = () => {
+  const preis = () => kartenText("{3}", stufe); // Überspringen kostet Schlücke, je nach Härtegrad
+  const malen = () => {
+    zeigeKarte(aktuell[0], kartenText(aktuell[1], stufe));
+    $("k-stufe").textContent = stufe === "normal" ? "" : STUFEN[stufe].name;
+    $("k-neu").textContent = `Überspringen (kostet ${preis()})`;
+  };
+  const neueKarte = () => {
     const zug = zieheKarte(sorte.karten.length, Array.isArray(gesehen) ? gesehen : []);
     gesehen = zug.gesehen;
     merke(key, gesehen);
-    zeigeKarte(...sorte.karten[zug.index]);
+    aktuell = sorte.karten[zug.index];
+    malen();
+    // Hat der Admin inzwischen umgestellt, ändern sich die Zahlen auf der offenen Karte.
+    const vorher = stufe;
+    holeStufe().then(() => stufe !== vorher && malen());
   };
+  $("k-scan").onclick = scannerOeffnen;
   $("k-neu").onclick = () => {
     if (unterwegs) return;
     brummen(10);
+    const kosten = preis(), ueberspringen = () => { neueKarte(); $("k-hinweis").textContent = `Übersprungen: Dafür trinkst du ${kosten}.`; };
     if (!document.startViewTransition || ruhig) {
-      ziehen();
+      ueberspringen();
       karte.classList.remove("neu");
       void karte.offsetWidth; // Animation neu starten
       if (!ruhig) karte.classList.add("neu");
@@ -257,7 +351,7 @@ function karteStarten(k) {
     // Die alte Karte fliegt weg, die neue kommt vom Stapel.
     unterwegs = true;
     document.documentElement.classList.add("zieht");
-    const wechsel = document.startViewTransition(ziehen);
+    const wechsel = document.startViewTransition(ueberspringen);
     wechsel.ready.catch(() => {}); // der Browser darf den Übergang auslassen (etwa beim Drehen des Handys), die Karte wechselt trotzdem
     wechsel.finished.finally(() => {
       unterwegs = false;
@@ -265,7 +359,7 @@ function karteStarten(k) {
     });
   };
   zeige("karte"); // erst zeigen, dann einpassen: versteckt lässt sich nichts messen
-  ziehen();
+  neueKarte();
 }
 
 // ---------- Turnierplan ----------
@@ -349,6 +443,69 @@ function turnierStarten() {
   malen();
   bereit = true;
   zeige("turnier");
+}
+
+// ---------- Admin: Härtegrad für alle umstellen ----------
+function adminStarten() {
+  const API = "https://api.github.com/repos/Flexi-blip/bierpong-einstellung/contents/einstellung.json";
+  const ABSENDER = { name: "Bierpong", email: "73967827+Flexi-blip@users.noreply.github.com" }; // steht in der Änderungsliste des Repositorys
+  // Der Schlüssel steckt im Admin-Code hinter dem #. Er wird einmal übernommen und verschwindet aus der Adresse.
+  if (/^#github_pat_\w+$/.test(location.hash)) merke("bierpong-admin", location.hash.slice(1));
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  // Ist die Seite schon offen, wenn jemand den Admin-Code scannt, ändert sich nur der Teil hinter dem #: dann neu laden.
+  addEventListener("hashchange", () => location.reload());
+  const schluessel = lies("bierpong-admin"), abgelehnt = fehler => [401, 403, 404].includes(fehler);
+  const status = text => $("a-status").textContent = text;
+  let beschaeftigt = false;
+  const github = (methode, daten) => fetch(API, {
+    method: methode,
+    cache: "no-store",
+    headers: { Authorization: "Bearer " + schluessel, Accept: "application/vnd.github+json" },
+    body: daten && JSON.stringify(daten),
+  }).then(antwort => antwort.ok ? antwort.json() : Promise.reject(antwort.status));
+
+  function malen() {
+    $("a-stufen").replaceChildren(...Object.entries(STUFEN).map(([id, s]) => {
+      const knopf = el("button", { type: "button", class: "team", "aria-pressed": id === stufe }, el("strong", {}, s.name), el("span", {}, s.kurz));
+      knopf.disabled = !schluessel || beschaeftigt;
+      knopf.onclick = () => setzen(id);
+      return knopf;
+    }));
+  }
+  async function setzen(neu) {
+    if (neu === stufe) return;
+    beschaeftigt = true;
+    malen();
+    status("Speichere …");
+    try {
+      const { sha } = await github("GET"); // frisch holen, falls ein anderes Admin-Handy dazwischen umgestellt hat
+      await github("PUT", { message: "Härtegrad: " + neu, content: btoa(JSON.stringify({ stufe: neu }) + "\n"), sha, author: ABSENDER, committer: ABSENDER });
+      merke("bierpong-stufe", stufe = neu);
+      merke("bierpong-stufe-fest", Date.now() + 120000);
+      status(`${STUFEN[neu].name} ist gespeichert. Es dauert etwa eine Minute, bis alle Handys damit ziehen.`);
+    } catch (fehler) {
+      status(abgelehnt(fehler) ? "Der Admin-Code gilt nicht mehr. Nichts geändert." : "Das hat nicht geklappt, nichts geändert. Prüf die Verbindung und tipp noch einmal.");
+    }
+    beschaeftigt = false;
+    malen();
+    document.querySelector('#a-stufen [aria-pressed="true"]')?.focus(); // die Knöpfe wurden neu gebaut
+  }
+
+  document.title = "Härtegrad – Davids Bierpong";
+  zeige("admin");
+  malen();
+  if (!schluessel) {
+    status("Zum Umstellen brauchst du den Admin-Code. Scanne ihn mit diesem Handy.");
+    holeStufe().then(malen);
+    return;
+  }
+  status("Lade den aktuellen Stand …");
+  github("GET").then(datei => {
+    const wert = JSON.parse(atob(datei.content.replace(/\s/g, ""))).stufe;
+    if (wert === gueltigeStufe(wert)) merke("bierpong-stufe", stufe = wert);
+    status("Tipp auf die Stufe, die ab jetzt für alle gelten soll.");
+  }).catch(fehler => status(abgelehnt(fehler) ? "Der Admin-Code gilt nicht mehr." : "Keine Verbindung. Markiert ist der zuletzt bekannte Stand."))
+    .finally(malen);
 }
 
 // ---------- Widmung ----------

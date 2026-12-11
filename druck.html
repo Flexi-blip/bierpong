@@ -6,6 +6,8 @@
 <meta name="robots" content="noindex">
 <title>Sticker drucken – Davids Bierpong</title>
 <style>
+  /* Fließender Übergang von und zur Spielseite, außer jemand hat Bewegung reduziert */
+  @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
   @font-face {
     font-family: "Anybody";
     src: url("schrift/anybody.woff2") format("woff2");
@@ -133,6 +135,7 @@
     const sorte = KATEGORIEN[art];
     const [klasse, bild, symbol, titel, unter] = sorte ? [art, art, sorte.symbol, sorte.name, ""]
       : art === "david" ? ["x", "david", "🎁", "Für David", "Scannen und auspacken"]
+      : art === "admin" ? ["x", "admin", "🔧", "Admin", "Härtegrad einstellen"]
       : ["x", "start", "🏓", "Regeln", "und Turnierplan"];
     return `<div class="etikett ${klasse}"><img src="qr/${bild}.svg" alt="QR-Code ${titel}"><div class="feld"><span>${symbol}</span><b>${titel}</b>${unter && `<small>${unter}</small>`}</div></div>`;
   }
@@ -144,7 +147,7 @@
 
     const sorten = Object.keys(KATEGORIEN);
     const becher = sorten.flatMap(k => Array(2 * (AUFBAU.join("").split(k).length - 1)).fill(k)); // beide Tischseiten
-    const liste = [...becher, "david", "start"];
+    const liste = [...becher, "david", "start", ...(admin ? ["admin"] : [])];
     const ersatz = (proBlatt - liste.length % proBlatt) % proBlatt; // der Rest des letzten Bogens wird Ersatz
     for (let i = 0; i < ersatz; i++) liste.push(sorten[i % sorten.length]);
 
@@ -156,8 +159,14 @@
       $("boegen").insertAdjacentHTML("beforeend", `<section class="blatt"><div class="raster">${liste.slice(i, i + proBlatt).map(etikett).join("")}</div></section>`);
     }
     const blaetter = liste.length / proBlatt;
-    $("inhalt").textContent = `${blaetter === 1 ? "Ein Blatt" : blaetter + " Blätter"}: ${becher.length} Becher-Sticker für beide Tischseiten, die Geschenkkarte für David, ein Regel-Sticker für den Tisch${ersatz ? ` und ${ersatz} Ersatz-Sticker` : ""}. Die ersten ${Math.min(proBlatt, liste.length)} Etiketten stehen auf Blatt 1.`;
+    $("inhalt").textContent = `${blaetter === 1 ? "Ein Blatt" : blaetter + " Blätter"}: ${becher.length} Becher-Sticker für beide Tischseiten, die Geschenkkarte für David, ein Regel-Sticker für den Tisch${admin ? ", der Admin-Code" : ""}${ersatz ? ` und ${ersatz} Ersatz-Sticker` : ""}. Die ersten ${Math.min(proBlatt, liste.length)} Etiketten stehen auf Blatt 1.`;
   }
+
+  // Den Admin-Code gibt es nur auf dem Rechner, auf dem er erzeugt wurde, nie auf der öffentlichen Seite.
+  let admin = false;
+  const probe = new Image();
+  probe.onload = () => { admin = true; aufbauen(); };
+  probe.src = "qr/admin.svg";
 
   for (const id of ["format", "dx", "dy", "linien"]) $(id).addEventListener("change", aufbauen);
   $("drucken").onclick = () => print();

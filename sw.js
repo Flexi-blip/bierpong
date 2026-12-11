@@ -1,12 +1,13 @@
 // Service Worker: hält alle Dateien auf dem Handy vor, damit das Spiel auch ohne Empfang läuft.
-// Jede Antwort kommt sofort aus dem Speicher und wird im Hintergrund aufgefrischt.
-// Änderungen an der Seite sind deshalb beim zweiten Aufruf zu sehen.
+// Mit Empfang kommt jede Datei frisch aus dem Netz, Änderungen an der Seite sind also sofort zu sehen.
+// Ohne Empfang oder bei lahmem Netz springt der gespeicherte Stand ein.
 // Wer eine Datei hinzufügt, trägt sie hier ein. test.js prüft, dass die Liste stimmt.
 const SPEICHER = "bierpong";
+const GEDULD = 1500; // so viele Millisekunden darf das Netz brauchen, bevor der gespeicherte Stand gezeigt wird
 const DATEIEN = [
   "./", "druck.html", "stil.css", "app.js", "karten.js", "logik.js",
   "manifest.webmanifest", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png",
-  "schrift/anybody.woff2",
+  "schrift/anybody.woff2", "fremd/jsqr.js",
   "qr/s.svg", "qr/t.svg", "qr/c.svg", "qr/k.svg", "qr/start.svg", "qr/david.svg",
 ];
 
@@ -15,18 +16,20 @@ self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("fetch", e => {
   const anfrage = e.request;
-  if (anfrage.method !== "GET" || new URL(anfrage.url).origin !== location.origin) return;
+  // Nur die eigenen Dateien. Alles andere, etwa der Härtegrad, geht unverändert ins Netz.
+  if (anfrage.method !== "GET" || !anfrage.url.startsWith(self.registration.scope)) return;
   const adresse = anfrage.url.split(/[?#]/)[0]; // ?k=s und ?p=turnier sind dieselbe Datei
-  const antwort = caches.open(SPEICHER).then(async speicher => {
+  e.respondWith(caches.open(SPEICHER).then(async speicher => {
     const gespeichert = await speicher.match(adresse);
-    const frisch = fetch(adresse).then(neu => {
+    // "no-cache" fragt den Server, ob sich die Datei geändert hat, statt dem Zwischenspeicher des Browsers zu glauben.
+    const frisch = fetch(adresse, { cache: "no-cache" }).then(neu => {
       // Weitergeleitete Antworten darf der Browser für Seitenaufrufe nicht aus dem Speicher nehmen.
       if (neu.ok && !neu.redirected) speicher.put(adresse, neu.clone());
-      return neu;
+      if (neu.status === 404) speicher.delete(adresse); // die Datei gibt es nicht mehr
+      return neu.status < 500 || !gespeichert ? neu : gespeichert; // Störung beim Server: lieber der gespeicherte Stand
     });
     if (!gespeichert) return frisch;
-    e.waitUntil(frisch.catch(() => {})); // offline: dann bleibt es beim gespeicherten Stand
-    return gespeichert;
-  });
-  e.respondWith(antwort);
+    e.waitUntil(frisch.catch(() => {})); // auch wenn der Speicher schneller war, wird er im Hintergrund aufgefrischt
+    return Promise.race([frisch.catch(() => gespeichert), new Promise(fertig => setTimeout(fertig, GEDULD, gespeichert))]);
+  }));
 });

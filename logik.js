@@ -55,6 +55,30 @@ function setzeSieger(t, r, m, name) {
   return { ...t, tipps };
 }
 
+// --- Härtegrad: Schluckzahlen stehen in den Kartentexten als {2} und werden je nach Stufe umgerechnet.
+const STUFEN = {
+  entspannt: { name: "Entspannt", kurz: "halbe Schlücke", faktor: 0.5 },
+  normal: { name: "Normal", kurz: "Schlücke wie auf der Karte", faktor: 1 },
+  eskalativ: { name: "Eskalativ", kurz: "doppelte Schlücke", faktor: 2 },
+};
+// Die Stufe kommt aus dem Netz oder aus dem Speicher des Handys: Unbekanntes zählt als normal.
+const gueltigeStufe = wert => typeof wert === "string" && Object.hasOwn(STUFEN, wert) ? wert : "normal";
+function kartenText(text, stufe) {
+  const { faktor } = STUFEN[gueltigeStufe(stufe)];
+  return text.replace(/\{(\d+)\}/g, (_, zahl) => {
+    const n = Math.max(1, Math.ceil(zahl * faktor)); // aufrunden: aus 3 Schlücken werden entspannt 2, nie 0
+    return n === 1 ? "einen Schluck" : n + " Schlücke";
+  });
+}
+
+// Was in einem gescannten Code steht, ist fremde Eingabe: Es zählt nur das Kürzel einer bekannten Kategorie.
+function kategorieAusCode(text, kategorien) {
+  try {
+    const adresse = new URL(text), k = adresse.searchParams.get("k");
+    return /^https?:$/.test(adresse.protocol) && k !== null && Object.hasOwn(kategorien, k) ? k : null;
+  } catch { return null; } // kein Link
+}
+
 // --- Ballwurf auf der Startseite. Die Platte von oben: x/y in Pixeln, z ist die Höhe über dem Tisch, Zeit in ms.
 const SCHWERKRAFT = 0.0022; // Pixel pro ms²
 const ABWURF_HOCH = 0.75;   // Steigtempo beim Abwurf, ergibt knapp 0,7 s Flug
@@ -92,4 +116,4 @@ function abprall(b, wo, zufall = Math.random) {
   return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, abwurf, ballSchritt, landung, abprall };
+if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, abwurf, ballSchritt, landung, abprall };

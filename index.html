@@ -10,6 +10,11 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preload" href="schrift/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* Fließende Übergänge zwischen den Seiten, außer jemand hat Bewegung reduziert.
+     Die Regel muss hier in der Seite stehen: Der Browser entscheidet über den Übergang, bevor stil.css aus dem Netz da ist. */
+  @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+</style>
 <link rel="stylesheet" href="stil.css">
 </head>
 <body>
@@ -18,6 +23,7 @@
   <header class="kopf">
     <h1>Davids Bierpong</h1>
     <p>Jeder Becher trägt einen Code. Wer getroffen wird, scannt ihn und zieht eine Karte.</p>
+    <button id="s-scan" class="knopf" type="button">Becher scannen</button>
   </header>
 
   <section class="wurf" aria-labelledby="h-becher">
@@ -49,6 +55,7 @@
   <nav aria-label="Mehr">
     <a class="knopf" href="?p=turnier">Turnierplan öffnen</a>
     <a class="knopf leise" href="druck.html">Sticker drucken</a>
+    <a id="s-admin" class="knopf leise" href="?p=admin" hidden>Härtegrad einstellen</a>
   </nav>
 </main>
 
@@ -56,7 +63,7 @@
   <div class="stapel">
     <i></i><i></i>
     <article id="k-karte" class="karte" aria-live="polite">
-      <p class="ecke"><span id="k-symbol" aria-hidden="true"></span><span id="k-sorte"></span></p>
+      <p class="ecke"><span id="k-symbol" aria-hidden="true"></span><span id="k-sorte"></span><span id="k-stufe" class="marke"></span></p>
       <div class="mitte">
         <h1 id="k-titel"></h1>
         <p id="k-text"></p>
@@ -65,7 +72,9 @@
     </article>
   </div>
   <div>
-    <button id="k-neu" class="knopf dunkel" type="button">Nächste Karte ziehen</button>
+    <p id="k-hinweis" class="hinweis" role="status"></p>
+    <button id="k-scan" class="knopf dunkel" type="button">Nächsten Becher scannen</button>
+    <button id="k-neu" class="knopf leise" type="button">Überspringen</button>
     <a class="textlink" href="./">Regeln ansehen</a>
   </div>
 </main>
@@ -104,6 +113,29 @@
     <a class="knopf" href="./">Regeln ansehen</a>
   </nav>
 </main>
+
+<main id="admin" class="platte" hidden>
+  <header>
+    <h1>Härtegrad</h1>
+    <p>Die Stufe gilt für alle Karten, die ab jetzt gezogen werden, auf jedem Handy.</p>
+  </header>
+  <section aria-label="Stufe wählen">
+    <div id="a-stufen" class="stufen"></div>
+    <p id="a-status" role="status"></p>
+  </section>
+  <nav aria-label="Zurück">
+    <a class="knopf leise" href="./">Regeln ansehen</a>
+  </nav>
+</main>
+
+<dialog id="scanner" class="scanner" aria-labelledby="sc-titel">
+  <h2 id="sc-titel">Becher scannen</h2>
+  <div class="sucher"><video id="sc-video" playsinline muted></video></div>
+  <p id="sc-status" role="status"></p>
+  <p>Code nicht lesbar? Tipp die Farbe des Bechers an.</p>
+  <div id="sc-becher" class="reihe"></div>
+  <form method="dialog"><button class="knopf leise" autofocus>Abbrechen</button></form>
+</dialog>
 
 <script src="karten.js"></script>
 <script src="logik.js"></script>
