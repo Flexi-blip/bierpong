@@ -348,7 +348,7 @@ assert.equal(sieger({ ...t, tipps: { ...t.tipps, "1-0": "Z" } }, 1, 0), null, "U
 {
   const fs = require("node:fs"), path = require("node:path");
   const liste = JSON.parse(fs.readFileSync(path.join(__dirname, "sw.js"), "utf8").match(/const DATEIEN = (\[[\s\S]*?\]);/)[1].replace(/,\s*\]$/, "]"));
-  const nurZumBauen = /^(\.git|\.nojekyll|README\.md|test\.js|sw\.js|qr-erzeugen\.swift|schrift\/OFL\.txt|fremd\/jsqr-LICENSE\.txt|\.DS_Store)/;
+  const nurZumBauen = /^(\.git|\.nojekyll|README\.md|test\.js|sw\.js|qr-erzeugen\.swift|schrift\/OFL\.txt|fremd\/jsqr-LICENSE\.txt|\.DS_Store|server\/)/;
   const vorhanden = fs.readdirSync(__dirname, { recursive: true, withFileTypes: true })
     .filter(eintrag => eintrag.isFile())
     .map(eintrag => path.relative(__dirname, path.join(eintrag.parentPath, eintrag.name)).split(path.sep).join("/"))

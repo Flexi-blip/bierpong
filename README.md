@@ -47,7 +47,7 @@ Grenzen:
 
 - Scannt jemand ohne Empfang, kommt der Treffer nicht an und zählt für keine Wette.
 - Das System weiß nicht, welches Team getroffen hat, nur dass ein Becher gescannt wurde. Es zählt der Moment des Scannens, nicht der des Wurfs.
-- Jeder gescannte Becher, jede Siegerwette und jedes Eintragen der Punkte ist eine Nachricht auf dem Kanal `TISCH` und zählt zu den 250 am Tag (siehe unten). Ein Spiel hat höchstens 19 Treffer.
+- Jeder gescannte Becher, jede Siegerwette und jedes Eintragen der Punkte ist eine Nachricht auf dem Kanal `TISCH` und zählt zu den 5000 am Tag (siehe unten). Ein Spiel hat höchstens 19 Treffer.
 - Wer wettet, wird nur am Namen erkannt. Namen, Wetten und Punkte sind wie die Anmeldungen öffentlich lesbar.
 
 ## Offline und Aktualisierungen
@@ -66,7 +66,7 @@ Wer zuerst auf „Spielleiter werden“ tippt, ist Spielleiter der Runde und ste
 
 Das ist mit Absicht keine Sicherung, sondern eine Spielregel: Es gibt keinen Schlüssel und kein Passwort, jeder am Tisch könnte übernehmen.
 
-Der Stand der Runde liegt beim kostenlosen Nachrichtendienst ntfy.sh unter der Adresse `RUNDE` in `app.js`. Dort stehen nur die Stufe und eine zufällige Kennung des Spielleiter-Handys. Jede Karte liest den Stand beim Öffnen. Ist der Dienst nicht erreichbar, gilt der zuletzt bekannte Stand, und gibt es ihn einmal nicht mehr, bleibt alles auf normal.
+Der Stand der Runde liegt bei einem eigenen Nachrichtendienst (ntfy auf einem eigenen Server) unter der Adresse `RUNDE` in `app.js`. Dort stehen nur die Stufe und eine zufällige Kennung des Spielleiter-Handys. Jede Karte liest den Stand beim Öffnen. Ist der Dienst nicht erreichbar, gilt der zuletzt bekannte Stand, und gibt es ihn einmal nicht mehr, bleibt alles auf normal.
 
 ## Teams auslosen und Turnierplan
 
@@ -76,11 +76,12 @@ Auf der Seite „Teams auslosen“ (`?p=teams`) trägt jeder einen Namen ein, au
 
 „Turnier mit diesen Teams starten“ macht aus den Teams den K.-o.-Plan. Das ist freiwillig: Im Turnierplan (`?p=turnier`) lassen sich Teams auch von Hand eintragen. Der Plan steht auf jedem Handy, das die Seite öffnet, und jedes Handy kann Sieger antippen. Tippen zwei Handys fast gleichzeitig, zeigen danach alle denselben Plan, aber einer der beiden Tipps kann fehlen und muss noch einmal getippt werden.
 
-Anmeldungen, Auslosungen und der Turnierplan liegen wie die Runde bei ntfy.sh, auf einem eigenen Kanal (`TISCH` in `app.js`), und verfallen dort nach zwölf Stunden. Dazu gehört:
+Anmeldungen, Auslosungen und der Turnierplan liegen wie die Runde beim Nachrichtendienst, auf einem eigenen Kanal (`TISCH` in `app.js`), und verfallen dort nach zwölf Stunden. Dazu gehört:
 
 - Die Namen sind für jeden lesbar, der die Adresse des Kanals kennt, und sie steht im öffentlichen Code. Ein Vor- oder Spitzname reicht.
 - Jeder am Tisch kann Namen austragen, neu auslosen oder den Plan löschen. Das ist wie beim Spielleiter eine Spielregel, keine Sicherung.
-- Der Dienst erlaubt pro Internetanschluss 60 Anfragen auf einmal und danach eine alle fünf Sekunden, dazu 250 Nachrichten am Tag. Hängen alle im selben WLAN, zählen sie als ein Anschluss. Die Seiten halten deshalb eine stehende Verbindung, statt ständig nachzufragen.
+- Der Dienst erlaubt pro Internetanschluss 5000 Nachrichten am Tag. Hängen alle im selben WLAN, zählen sie als ein Anschluss.
+- Der Dienst nimmt nur die Bierpong-Kanäle an. Zieht er um, ändern sich nur die zwei Adressen `RUNDE` und `TISCH` in `app.js`; die Sticker bleiben gültig.
 - Ohne Netz zeigt die Seite den zuletzt bekannten Stand. Eintragen und Auslosen brauchen Netz. Ein Turnier mit von Hand eingetragenen Teams geht auch ohne, es steht dann nur auf diesem Handy.
 
 ## Sticker drucken

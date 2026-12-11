@@ -71,9 +71,9 @@ function ballregen() {
 }
 
 // ---------- Runde: Der Spielleiter stellt den Härtegrad für alle Handys ein ----------
-// Der Stand liegt als Nachricht beim freien Dienst ntfy.sh und verfällt dort nach 12 Stunden: Dann ist die Runde vorbei.
+// Der Stand liegt als Nachricht beim eigenen Nachrichtendienst (ntfy) und verfällt dort nach 12 Stunden: Dann ist die Runde vorbei.
 // Es gibt bewusst keinen Schlüssel. Wer diese Adresse kennt, kann den Härtegrad umstellen, mehr nicht.
-const RUNDE = "https://ntfy.sh/bierpong-runde-eeb0e7a145";
+const RUNDE = "https://vm2317.ipp-vps.net/bierpong-runde-eeb0e7a145";
 let runde = gueltigeRunde(lies("bierpong-runde"), Date.now());
 async function holeRunde() {
   try {
@@ -162,7 +162,7 @@ async function scannerOeffnen() {
 
 // ---------- Der Tisch: Anmeldungen, Teams und Turnierplan für alle Handys ----------
 // Sie liegen als Nachrichten auf einem eigenen Kanal desselben Dienstes wie die Runde. Jeder kann dort schreiben: logik.js prüft alles.
-const TISCH = "https://ntfy.sh/bierpong-tisch-81f9eed459";
+const TISCH = "https://vm2317.ipp-vps.net/bierpong-tisch-81f9eed459";
 async function tischSenden(inhalt) {
   const body = JSON.stringify(inhalt);
   if (new Blob([body]).size > 4000) throw new Error("zu lang"); // Längeres nimmt der Dienst nicht als Text an
@@ -179,7 +179,7 @@ function tischHoeren(aufnehmen) {
       if (antwort.ok) aufnehmen((await antwort.text()).split("\n").map(zeile => { try { return JSON.parse(zeile); } catch { return null; } }).filter(Boolean));
     } catch {} // kein Netz: es bleibt beim bekannten Stand
   };
-  // Eine stehende Verbindung statt ständigem Nachfragen: Der Dienst erlaubt pro Anschluss nur wenige Anfragen in der Minute.
+  // Eine stehende Verbindung statt ständigem Nachfragen: Neues kommt so in unter einer Sekunde an.
   let quelle, puffer = [], uhr;
   const verbinden = () => {
     if (!window.EventSource || (quelle && quelle.readyState !== EventSource.CLOSED)) return;
