@@ -700,6 +700,14 @@ function wettenStarten() {
   let wach = Date.now(), schlaf = 0;
   const stichzeit = () => Date.now() < wach + 7000 ? schlaf : Date.now();
   const standVon = konto => wurfStand(konto.wetten, [...treffer], stichzeit(), konto.basis);
+  // Casino: Solange der Kessel dreht, gilt der Scan, der ihn dreht, fürs Roulette noch nicht. Sonst stünde das Ergebnis vor der Zahl da.
+  const DREH_MS = ruhig ? 0 : 4000, TEIL = 360 / KESSEL.length;
+  let drehZeit = 0, drehtBis = 0, umdrehungen = 0;
+  const sichtbar = () => Date.now() < drehtBis ? [...treffer].filter(z => z !== drehZeit) : [...treffer];
+  const rouletteVon = konto => rouletteStand(konto.roulette, sichtbar());
+  const punkteVon = konto => standVon(konto).punkte + rouletteVon(konto).punkte;
+  const ansage = zahl => zahl === 0 ? "Null" : zahl + (kesselFarbe(zahl) === "rot" ? " Rot" : " Schwarz");
+  const wartet = ab => Date.now() < ab ? `Zählt in ${Math.ceil((ab - Date.now()) / 1000)} s` : "Der nächste Becher entscheidet.";
   const punkteText = n => n === 1 ? "1 Punkt" : n + " Punkte", schluecke = n => n === 1 ? "1 Schluck" : n + " Schlücke";
   const mal = fach => fach === 3 ? "dreifach" : "doppelt", klein = name => name.toLowerCase();
   const dauer = minuten => minuten === 1 ? "einer Minute" : minuten + " Minuten";
@@ -734,10 +742,45 @@ function wettenStarten() {
         return knopf;
       }))];
     return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name), weg,
-      el("p", { class: "klein" }, punkteText(stand.punkte) + (stand.serie ? `, Serie ${stand.serie}.` + (fach > 1 ? ` Der nächste Gewinn zählt ${mal(fach)}.` : "") : "")),
+      el("p", { class: "klein" }, punkteText(stand.punkte + rouletteVon(konto).punkte) + (stand.serie ? `, Serie ${stand.serie}.` + (fach > 1 ? ` Der nächste Gewinn zählt ${mal(fach)}.` : "") : "")),
       ...(laeuft ? [el("p", { class: "laeuft", "data-f": "laeuft-" + i, tabindex: "-1" }, `${letzte.ja ? "Ein Becher fällt" : "Kein Becher fällt"} in ${dauer(letzte.minuten)}. Bringt ${punkteText(letzte.punkte)}.`,
           el("span", { "data-ab": letzte.ab, "data-bis": letzte.bis }, uhr(letzte, Date.now())))]
         : [...(letzte ? [el("ul", { class: "ergebnis" }, el("li", letzte.aus ? { class: "gut" } : {}, satz(letzte)))] : []), ...reihe(true, "Ein Becher fällt in"), ...reihe(false, "Kein Becher fällt in")]));
+  }
+
+  // --- Casino: Roulette. Der Kessel ist für alle derselbe, gesetzt wird pro Name.
+  const kesselFarben = { gruen: "var(--licht)", rot: "#d42b36", schwarz: "var(--tinte)" };
+  $("c-rad").style.background = `repeating-conic-gradient(rgb(255 255 255 / .6) 0 .7deg, transparent .7deg ${TEIL}deg), conic-gradient(${KESSEL.map((z, i) => `${kesselFarben[kesselFarbe(z)]} ${i * TEIL}deg ${(i + 1) * TEIL}deg`).join()})`;
+  function kesselMalen(drehen) {
+    $("c-verlauf").replaceChildren(...sichtbar().sort((x, y) => y - x).slice(0, 8).map(z => { const zahl = kesselZahl(Math.floor(z / 1000)); return el("li", { class: "f-" + kesselFarbe(zahl) }, String(zahl)); }));
+    if (!treffer.size || (!drehen && Date.now() < drehtBis)) return; // ein laufender Kessel wird nicht angehalten
+    const zahl = kesselZahl(Math.floor(Math.max(...treffer) / 1000)), rad = $("c-rad"), nabe = $("c-zahl");
+    rad.classList.toggle("still", !drehen);
+    // Das Fach der Zahl kommt unter die Kugel ganz oben. Jede Drehung legt fünf volle Runden drauf.
+    rad.style.rotate = -(umdrehungen * 360 + (KESSEL.indexOf(zahl) + .5) * TEIL) + "deg";
+    nabe.className = "nabe" + (drehen ? "" : " f-" + kesselFarbe(zahl));
+    nabe.textContent = drehen ? "" : zahl;
+    nabe.setAttribute("aria-label", drehen ? "Der Kessel dreht sich" : ansage(zahl));
+  }
+  function casinoKasten(konto, i) {
+    const letzte = rouletteVon(konto).liste.at(-1), n = zahl => kartenText(`{${zahl}}`, runde.stufe);
+    // Ein Tipp setzt, danach entscheidet der nächste gescannte Becher
+    if (letzte?.aus === null) return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name),
+      el("p", { class: "laeuft", "data-f": "kessel-" + i, tabindex: "-1" }, "Gesetzt auf", el("span", {}, FELDER[letzte.feld].name), el("small", { "data-ab": letzte.ab }, wartet(letzte.ab))));
+    const knoepfe = Object.entries(FELDER).map(([feld, f]) => {
+      const knopf = el("button", { type: "button", class: "team" + ({ rot: " f-rot", schwarz: " f-schwarz", zero: " f-gruen" }[feld] ?? ""), "data-f": `feld-${i}-${feld}`, "aria-label": `${f.name}: ${punkteText(f.punkte)}` },
+        f.name, el("span", {}, punkteText(f.punkte)));
+      knopf.onclick = () => {
+        aendere(konto.name, { roulette: [...konto.roulette, { t: Date.now(), feld }], zuletzt: Date.now() });
+        brummen(25);
+        malen(`[data-f="kessel-${i}"]`);
+      };
+      return knopf;
+    });
+    return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name),
+      ...(letzte ? [el("ul", { class: "ergebnis" }, el("li", letzte.aus ? { class: "gut" } : {},
+        letzte.aus ? `Gewonnen: ${ansage(letzte.zahl)}. Verteile ${n(letzte.verteilen)}. +${punkteText(letzte.punkte)}.` : `Verloren: ${ansage(letzte.zahl)}. Trink ${n(letzte.trinken)}.`))] : []),
+      el("div", { class: "stufen drei", role: "group", "aria-label": `Worauf setzt ${konto.name}?` }, ...knoepfe));
   }
 
   $("w-einsatz").append(...[1, 2, 3, 4, 5].map(zahl => {
@@ -768,6 +811,16 @@ function wettenStarten() {
       gefeiert.add(platz);
     }
 
+    // --- Casino
+    $("c-konten").replaceChildren(...konten.map(casinoKasten));
+    $("c-regel").textContent = kartenText(`Rot oder Schwarz bringt ${FELDER.rot.punkte} Punkte, ein Dutzend ${FELDER.d1.punkte}, die Null ${FELDER.zero.punkte}. Daneben heißt {1} trinken.`, runde.stufe);
+    kesselMalen(false);
+    for (const k of konten) for (const w of rouletteVon(k).liste) if (w.aus) {
+      const platz = k.name + "|kessel|" + w.t;
+      jubel ||= !gefeiert.has(platz) && jetzt - wach > 4000;
+      gefeiert.add(platz);
+    }
+
     // --- Siegerwette: die offenen Spiele des geteilten Turnierplans
     const wer = konten.find(k => k.name === $("w-wer").value) ?? konten[0];
     $("w-wer").replaceChildren(...konten.map(k => { const wahl = el("option", {}, k.name); wahl.selected = k === wer; return wahl; }));
@@ -794,7 +847,7 @@ function wettenStarten() {
       };
       const setzen = el("button", { type: "button", class: "knopf", "data-f": "setzen-" + spiel }, gewaehlt ? `${schluecke(einsatz)} auf ${teamTeile(gewaehlt)[0]} setzen` : "Erst ein Team antippen");
       setzen.disabled = !gewaehlt || beschaeftigt;
-      setzen.onclick = () => senden({ art: "wette", name: wer.name, wurf: standVon(wer).punkte, wette: { plan: t.id, spiel, team: gewaehlt, einsatz } }, "w-status");
+      setzen.onclick = () => senden({ art: "wette", name: wer.name, wurf: punkteVon(wer), wette: { plan: t.id, spiel, team: gewaehlt, einsatz } }, "w-status");
       kaesten.push(el("section", { class: "wettspiel" }, el("h3", {}, rundenName(r, runden)),
         ...(darf ? [el("div", { class: "spiel", role: "group", "aria-label": "Auf wen setzt du?" }, teamKnopf(a, 0), teamKnopf(b, 1)), setzen] : [el("p", {}, `${teamTeile(a)[0]} gegen ${teamTeile(b)[0]}`)]),
         el("ul", { class: "wettliste" }, ...wetten.map(w => el("li", {}, `${w.name}: ${schluecke(w.einsatz)} auf ${teamTeile(w.team)[0]}`)))));
@@ -808,12 +861,12 @@ function wettenStarten() {
 
     // --- Rangliste: was auf dem Kanal steht, für die Namen auf diesem Handy der Stand von hier
     const zeilen = new Map(stand.leute.map(l => [l.wer, { name: l.name, punkte: l.wurf + l.sieg }]));
-    for (const k of konten) { const punkte = standVon(k).punkte; zeilen.set(klein(k.name), { name: k.name, punkte: punkte + sieg(k.name), offen: k.gemeldet !== punkte }); }
+    for (const k of konten) { const punkte = punkteVon(k); zeilen.set(klein(k.name), { name: k.name, punkte: punkte + sieg(k.name), offen: k.gemeldet !== punkte }); }
     const rang = [...zeilen.values()].sort((x, y) => y.punkte - x.punkte || x.name.localeCompare(y.name, "de"));
     $("w-rang-leer").hidden = rang.length > 0;
     $("w-rang").replaceChildren(...rang.map(z => el("li", {}, el("span", {}, z.name, ...(z.offen ? [el("small", {}, "noch nicht eingetragen")] : [])), el("strong", {}, punkteText(z.punkte)))));
     $("w-melden").hidden = !konten.length;
-    $("w-melden").disabled = beschaeftigt || !konten.some(k => k.gemeldet !== standVon(k).punkte);
+    $("w-melden").disabled = beschaeftigt || !konten.some(k => k.gemeldet !== punkteVon(k));
 
     // Gewinnt ein Name von diesem Handy seine Siegerwette, regnet es auch Bälle. Nicht für Altes, das beim Öffnen der Seite hereinkommt.
     for (const w of stand.wetten) if (w.gewonnen && konten.some(k => klein(k.name) === w.wer)) {
@@ -829,18 +882,27 @@ function wettenStarten() {
     if (document.visibilityState !== "visible") return;
     if (zustand() !== bild) return malen();
     for (const anzeige of document.querySelectorAll("#w-konten [data-bis]")) anzeige.textContent = uhr({ ab: Number(anzeige.dataset.ab), bis: Number(anzeige.dataset.bis) }, Date.now());
+    for (const anzeige of document.querySelectorAll("#c-konten [data-ab]")) anzeige.textContent = wartet(Number(anzeige.dataset.ab));
   }, 1000);
 
   function aufnehmen(nachrichten) {
-    let neu = false;
+    let neu = false, frisch = 0;
     for (const n of nachrichten) {
       const e = n && typeof n.id === "string" && !bekannt.has(n.id) && tischEreignis(n, Date.now());
       if (!e || !["turnier", "wette", "treffer"].includes(e.art)) continue;
       neu = !!bekannt.set(n.id, n);
-      if (e.art === "treffer") treffer.add(e.zeit * 1000);
+      if (e.art !== "treffer") continue;
+      if (!treffer.has(e.zeit * 1000)) frisch = Math.max(frisch, e.zeit * 1000);
+      treffer.add(e.zeit * 1000);
     }
     if (!neu) return;
     merke(TREFFER, [...treffer].sort((x, y) => x - y).slice(-500));
+    // Kommt ein Scan herein, während die Seite offen ist, dreht sich der Kessel. Was beim Öffnen schon da war, steht gleich fest.
+    if (DREH_MS && frisch === Math.max(...treffer) && Date.now() - wach > 4000) {
+      drehZeit = frisch; drehtBis = Date.now() + DREH_MS; umdrehungen += 5;
+      kesselMalen(true);
+      setTimeout(malen, DREH_MS + 30);
+    }
     malen();
   }
   // Jede Meldung trägt Name und Punkte aus den Treffer-Wetten, eine Siegerwette kommt dazu, wenn gesetzt wird.
@@ -863,7 +925,7 @@ function wettenStarten() {
     return geschafft;
   }
   $("w-melden").onclick = async () => {
-    for (const k of konten) { const punkte = standVon(k).punkte; if (k.gemeldet !== punkte && !await senden({ art: "wette", name: k.name, wurf: punkte }, "w-melde-status")) return; }
+    for (const k of konten) { const punkte = punkteVon(k); if (k.gemeldet !== punkte && !await senden({ art: "wette", name: k.name, wurf: punkte }, "w-melde-status")) return; }
     $("w-rang-titel").scrollIntoView({ block: "start", behavior: ruhig ? "auto" : "smooth" });
   };
 
@@ -877,7 +939,7 @@ function wettenStarten() {
     if (fehler) return;
     // Wer schon Punkte eingetragen hat (anderes Handy, oder entfernt und wieder da), macht damit weiter
     const wurf = wettStand([...bekannt.values()], Date.now()).leute.find(l => l.wer === klein(name))?.wurf;
-    setze([...konten, { name, basis: wurf ?? 0, wetten: [], zuletzt: Date.now(), gemeldet: wurf ?? -1 }]);
+    setze([...konten, { name, basis: wurf ?? 0, wetten: [], roulette: [], zuletzt: Date.now(), gemeldet: wurf ?? -1 }]);
     $("w-name").value = "";
     malen();
   };

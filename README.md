@@ -39,9 +39,16 @@ Im Wettbüro (`?p=wetten`, Knopf „Wettbüro für Zuschauer“ auf der Startsei
 - Punkte und Schlücke stehen in `WETT_ZEITEN` in `logik.js`: je kürzer die Zeit, desto mehr bringt „fällt“, je länger, desto mehr bringt „fällt nicht“. Nach 3 Gewinnen in Folge zählt der nächste doppelt, nach 6 dreifach. Die Schlücke richten sich nach dem Härtegrad der Runde.
 - Wetten und Konten liegen nur auf dem Handy. Gespeichert wird nie das Ergebnis, sondern nur die Wette und die Zeiten der Scans. Kommt ein Scan verspätet an, stimmt die Abrechnung danach trotzdem.
 
+**Casino.** Roulette, bei dem jeder gescannte Becher den Kessel dreht. Wer einen Namen eingetragen hat, setzt mit einem Tipp auf Rot, Schwarz, ein Dutzend oder die Null. Der nächste gescannte Becher entscheidet, auch hier erst 20 Sekunden nach dem Setzen.
+
+- Die Zahl wird aus der Sekunde berechnet, in der der Dienst den Scan bekommen hat (`kesselZahl` in `logik.js`). So zeigen alle Handys dieselbe Zahl, ohne dass dafür eine Nachricht nötig ist.
+- Punkte und Schlücke stehen in `FELDER` in `logik.js`. Daneben heißt einen Schluck trinken, je nach Härtegrad der Runde.
+- Kommt der Scan herein, während die Seite offen ist, dreht sich der Kessel vier Sekunden, und erst danach steht das Ergebnis da. Beim Öffnen der Seite steht er gleich auf der letzten Zahl.
+- Gesetzte Felder liegen wie die Treffer-Wetten nur auf dem Handy, die Punkte zählen zum selben Konto.
+
 **Siegerwette.** Wer einen Namen eingetragen hat, setzt 1 bis 5 Schlücke auf ein Team in einem offenen Spiel des Turnierplans. Pro Name und Spiel zählt die erste Wette. Tippt jemand im Turnierplan den Sieger an, rechnet jedes Handy von selbst ab: Verlierer trinken ihren Einsatz, Gewinner verteilen ihn und bekommen doppelt so viele Punkte. Jeder Turnierplan trägt dafür eine zufällige Kennung, damit ein neues Turnier keine alten Wetten erbt.
 
-**Wettkönig.** Die Rangliste zählt die Punkte aus beiden Wetten. Die Punkte der Treffer-Wette trägt jeder mit „Punkte für alle eintragen“ ein, mit jeder Siegerwette gehen sie automatisch mit.
+**Wettkönig.** Die Rangliste zählt die Punkte aus Treffer-Wette, Roulette und Siegerwette. Die Punkte aus Treffer-Wette und Roulette trägt jeder mit „Punkte für alle eintragen“ ein, mit jeder Siegerwette gehen sie automatisch mit.
 
 Grenzen:
 

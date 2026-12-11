@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU, TEAMNAMEN } = require("./karten.js");
-const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
+const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -204,13 +204,40 @@ for (const stufe of Object.keys(STUFEN))
   assert.equal(tischEreignis(n({ art: "treffer" }, 13 * 3600), jetzt), null);
   assert.deepEqual(teamsStand([dabei("Cem", 30), n({ art: "treffer" }, 10)], jetzt).namen, ["Cem"], "Ein Treffer ist keine Anmeldung");
 
+  // Roulette: Der Kessel hat 37 Fächer, nach der Null abwechselnd rot und schwarz, und jede Zahl gehört zu genau einem Dutzend
+  assert.deepEqual([...KESSEL].sort((a, b) => a - b), Array.from({ length: 37 }, (_, i) => i));
+  assert.deepEqual(KESSEL.filter(z => kesselFarbe(z) === "rot").sort((a, b) => a - b), [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+  assert.deepEqual([kesselFarbe(0), kesselFarbe(32), kesselFarbe(15), kesselFarbe(26)], ["gruen", "rot", "schwarz", "schwarz"]);
+  for (const z of KESSEL) assert.deepEqual(Object.keys(FELDER).filter(f => FELDER[f].trifft(z)), z === 0 ? ["zero"] : [kesselFarbe(z), z <= 12 ? "d1" : z <= 24 ? "d2" : "d3"], "Felder für " + z);
+  for (const f of Object.values(FELDER)) assert.ok(f.name && Number.isInteger(f.punkte) && f.punkte >= 1 && Number.isInteger(f.verteilen) && f.verteilen >= 1);
+  // Die Zahl hängt nur an der Sekunde des Scans, ist für jede Sekunde dieselbe, und alle 37 kommen etwa gleich oft
+  const haeufig = new Array(37).fill(0);
+  for (let s = 1800000000; s < 1800037000; s++) { const z = kesselZahl(s); assert.ok(Number.isInteger(z) && z >= 0 && z <= 36); haeufig[z]++; }
+  assert.ok(Math.min(...haeufig) > 850 && Math.max(...haeufig) < 1150, "Kessel läuft unrund: " + haeufig);
+  assert.equal(kesselZahl(1800000000), kesselZahl(1800000000));
+  assert.ok(new Set(Array.from({ length: 12 }, (_, i) => kesselZahl(1800000000 + i))).size >= 8, "Aufeinanderfolgende Sekunden geben fast dieselbe Zahl");
+  // Abrechnung: Der erste Scan nach dem Vorlauf entscheidet. Bis dahin läuft die Wette, auch über Stunden.
+  const r = (wann, feld) => ({ t: t0 + wann, feld }), scan = t0 + WETT_VORLAUF + 5000, gefallen = kesselZahl(Math.floor(scan / 1000));
+  const richtig = gefallen === 0 ? "zero" : kesselFarbe(gefallen), falsch = gefallen === 0 ? "rot" : kesselFarbe(gefallen) === "rot" ? "schwarz" : "rot";
+  assert.deepEqual(rouletteStand([], [scan]), { punkte: 0, liste: [] });
+  assert.deepEqual(rouletteStand([r(0, richtig)], []), { punkte: 0, liste: [{ ...r(0, richtig), ab: t0 + WETT_VORLAUF, aus: null }] });
+  assert.equal(rouletteStand([r(0, richtig)], [t0 + WETT_VORLAUF - 1, t0 - 5000]).liste[0].aus, null, "Ein Scan im Vorlauf dreht den Kessel für diese Wette nicht");
+  assert.deepEqual(rouletteStand([r(0, richtig), r(0, falsch)], [scan + 60000, scan, t0]), { punkte: FELDER[richtig].punkte, liste: [
+    { ...r(0, richtig), ab: t0 + WETT_VORLAUF, zahl: gefallen, aus: true, punkte: FELDER[richtig].punkte, verteilen: FELDER[richtig].verteilen, trinken: 0 },
+    { ...r(0, falsch), ab: t0 + WETT_VORLAUF, zahl: gefallen, aus: false, punkte: 0, verteilen: 0, trinken: 1 }] });
+  assert.notEqual(rouletteStand([r(0, richtig)], [t0 + WETT_VORLAUF]).liste[0].aus, null, "Der Scan genau am Ende des Vorlaufs zählt");
+  assert.deepEqual(rouletteStand([r(0, richtig), r(MIN, richtig)], [scan]).liste.map(e => e.aus), [true, null], "Jede Wette wartet auf ihren eigenen Scan");
+
   // Wettkonten aus dem Speicher des Handys: mehrere Namen, nach zwölf Stunden Pause weg, Kaputtes fliegt raus
   const gespeichert = (name, mehr = {}) => ({ name, basis: 4, wetten: [], zuletzt: jetzt - 1000, ...mehr });
   assert.deepEqual(gueltigeKonten([gespeichert("Anna", { gemeldet: 3, wetten: [w(MIN, 2, false), w(0, 1, true)] }), gespeichert("Ben")], jetzt), [
-    { name: "Anna", basis: 4, zuletzt: jetzt - 1000, gemeldet: 3, wetten: [w(0, 1, true), w(MIN, 2, false)] }, { name: "Ben", basis: 4, zuletzt: jetzt - 1000, gemeldet: -1, wetten: [] }]);
+    { name: "Anna", basis: 4, zuletzt: jetzt - 1000, gemeldet: 3, wetten: [w(0, 1, true), w(MIN, 2, false)], roulette: [] }, { name: "Ben", basis: 4, zuletzt: jetzt - 1000, gemeldet: -1, wetten: [], roulette: [] }]);
   assert.deepEqual(gueltigeKonten([gespeichert("Anna"), gespeichert("anna"), gespeichert(" "), gespeichert("Alt", { zuletzt: jetzt - RUNDEN_DAUER }), gespeichert("Minus", { basis: -1 }),
     gespeichert("Krumm", { basis: 1.5 }), gespeichert(7), null, "x", gespeichert("Ohne", { wetten: "viele" }), { name: "Früher", punkte: 4, serie: 2, zuletzt: jetzt }], jetzt).map(k => k.name), ["Anna"]);
   assert.deepEqual(gueltigeKonten([gespeichert("Anna", { wetten: [w(0, 3, true), w(0, "1", true), w(0, [1], true), w(0, 1, "ja"), { t: "x", minuten: 1, ja: true }, null, 5, { ...w(0, 5, false), mehr: "<b>" }] })], jetzt)[0].wetten, [w(0, 5, false)]);
+  assert.deepEqual(gueltigeKonten([gespeichert("Anna", { roulette: [{ t: 9, feld: "d2" }, { t: 5, feld: "rot", mehr: "<b>" }, { t: 1, feld: "lila" }, { t: 1, feld: null }, { t: "x", feld: "rot" }, { t: 1, feld: "toString" }, null, 5] })], jetzt)[0].roulette,
+    [{ t: 5, feld: "rot" }, { t: 9, feld: "d2" }], "Roulette-Wetten: sortiert, Unbekanntes fliegt raus");
+  assert.deepEqual(gueltigeKonten([gespeichert("Anna", { roulette: "viele" })], jetzt)[0].roulette, []);
   for (const kaputt of [null, undefined, "x", {}, 7]) assert.deepEqual(gueltigeKonten(kaputt, jetzt), []);
   assert.equal(gueltigeKonten(Array.from({ length: 30 }, (_, i) => gespeichert("Gast " + i)), jetzt).length, WETTER_MAX);
 

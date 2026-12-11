@@ -370,10 +370,28 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .wetter .stufen:last-child, .wetter p:last-child { margin-bottom: 0; }
 .wetter .laeuft { padding: .7rem .9rem; border: var(--linie); border-style: dashed; border-radius: .75rem; font-weight: 600; }
 .wetter .laeuft span { display: block; font: 800 1.6rem/1.2 var(--kopf); font-variant-numeric: tabular-nums; }
+.wetter .laeuft small { display: block; font-weight: 400; font-size: .9375rem; }
 .stufen.drei { grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .75rem; }
 .stufen.fuenf { grid-template-columns: repeat(5, 1fr); gap: .5rem; }
 .stufen.drei .team, .stufen.fuenf .team { padding-inline: .25rem; text-align: center; }
 .stufen.fuenf .team[aria-pressed="true"]::before { content: none; } /* für den Haken ist kein Platz, die weiße Fläche zeigt die Wahl */
+/* Casino: Die Kugel bleibt oben liegen, der Kessel dreht sich darunter weg, bis das Fach der Zahl unter ihr steht (app.js). */
+.kessel { position: relative; width: min(15rem, 68vw); aspect-ratio: 1; margin: 0 auto 1rem; }
+.kessel::before { content: ""; position: absolute; z-index: 1; top: .5rem; left: 50%; width: .9rem; aspect-ratio: 1; translate: -50%; border-radius: 50%; background: var(--weiss); box-shadow: 0 2px 4px rgb(0 0 0 / .5); }
+.rad { position: absolute; inset: 0; border: var(--linie); border-radius: 50%; transition: rotate 4s cubic-bezier(.1, .55, .1, 1); }
+.rad.still { transition: none; }
+.nabe { position: absolute; inset: 21%; display: grid; place-items: center; border: var(--linie); border-radius: 50%; background: var(--platte-tief); font: 900 3.25rem/1 var(--kopf); font-variant-numeric: tabular-nums; }
+.f-rot { background: #d42b36; }
+.f-schwarz { background: var(--tinte); }
+.f-gruen { background: var(--licht); color: var(--tinte); }
+.verlauf { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.verlauf li { min-width: 2.1rem; padding: .2rem .35rem; border-radius: 1.1rem; text-align: center; font: 800 .9375rem/1.5 var(--kopf); font-variant-numeric: tabular-nums; }
+.verlauf li:first-child { outline: 2px solid var(--weiss); outline-offset: 1px; }
+#c-konten .team { padding-inline: 0; font-stretch: 62%; } /* „Schwarz“ muss auch auf schmalen Handys in eine Zeile passen */
+.stufen.drei .team:is(.f-rot, .f-schwarz, .f-gruen) { color: var(--weiss); }
+.stufen.drei .team.f-gruen { background: var(--platte-tief); }
+.verlauf:empty, #c-konten:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .rad { transition: none; } }
 .ergebnis, .wettliste, .rang { margin: 0 0 1rem; padding: 0; list-style: none; }
 .ergebnis:empty, .wettliste:empty, .rang:empty, #w-sieg-hinweis:empty, #w-konten:empty, #w-treffer:empty { display: none; }
 .ergebnis li { margin-bottom: .5rem; padding: .7rem .9rem; border-radius: .75rem; background: var(--weiss); color: var(--tinte); font-weight: 600; overflow-wrap: anywhere; }

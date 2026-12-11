@@ -219,8 +219,44 @@ function gueltigeKonten(wert, jetzt) {
   const konten = wert.filter(k => k && typeof k === "object" && zahl(k.basis) && Array.isArray(k.wetten) && Number.isFinite(k.zuletzt) && k.zuletzt + RUNDEN_DAUER > jetzt)
     .map(k => ({ name: gueltigerName(k.name), basis: k.basis, zuletzt: k.zuletzt, gemeldet: zahl(k.gemeldet) ? k.gemeldet : -1,
       wetten: k.wetten.filter(w => w && Number.isFinite(w.t) && typeof w.minuten === "number" && Object.hasOwn(WETT_ZEITEN, w.minuten) && typeof w.ja === "boolean")
-        .map(w => ({ t: w.t, minuten: w.minuten, ja: w.ja })).sort((x, y) => x.t - y.t).slice(-600) }));
+        .map(w => ({ t: w.t, minuten: w.minuten, ja: w.ja })).sort((x, y) => x.t - y.t).slice(-600),
+      roulette: (Array.isArray(k.roulette) ? k.roulette : []).filter(w => w && Number.isFinite(w.t) && typeof w.feld === "string" && Object.hasOwn(FELDER, w.feld))
+        .map(w => ({ t: w.t, feld: w.feld })).sort((x, y) => x.t - y.t).slice(-600) }));
   return konten.filter((k, i) => k.name && konten.findIndex(anderes => anderes.name.toLowerCase() === k.name.toLowerCase()) === i).slice(0, WETTER_MAX);
+}
+
+// --- Casino: Roulette. Jeder gescannte Becher dreht den Kessel, auch hier tippt nach dem Setzen niemand mehr etwas an.
+// Die Zahl hängt nur an der Sekunde, in der der Dienst den Scan bekommen hat. So zeigen alle Handys dieselbe.
+const KESSEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26]; // Reihenfolge im Kessel: nach der 0 abwechselnd rot und schwarz
+const KESSEL_ROT = new Set(KESSEL.filter((_, i) => i % 2));
+const kesselFarbe = zahl => zahl === 0 ? "gruen" : KESSEL_ROT.has(zahl) ? "rot" : "schwarz";
+function kesselZahl(sekunde) {
+  // Die Sekunde wird verrührt, damit aus Scans kurz nacheinander keine erkennbare Folge wird
+  let x = Math.imul(sekunde ^ (sekunde >>> 16), 0x45d9f3b);
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+  return ((x ^ (x >>> 16)) >>> 0) % 37;
+}
+const FELDER = { // worauf man setzen kann. Je seltener das Feld kommt, desto mehr bringt es.
+  rot: { name: "Rot", trifft: z => kesselFarbe(z) === "rot", punkte: 2, verteilen: 1 },
+  schwarz: { name: "Schwarz", trifft: z => kesselFarbe(z) === "schwarz", punkte: 2, verteilen: 1 },
+  zero: { name: "Null", trifft: z => z === 0, punkte: 40, verteilen: 10 },
+  d1: { name: "1–12", trifft: z => z >= 1 && z <= 12, punkte: 4, verteilen: 2 },
+  d2: { name: "13–24", trifft: z => z >= 13 && z <= 24, punkte: 4, verteilen: 2 },
+  d3: { name: "25–36", trifft: z => z >= 25, punkte: 4, verteilen: 2 },
+};
+// wetten = [{ t, feld }] in der Reihenfolge des Setzens, treffer = Zeiten gescannter Becher in ms. Der erste Scan nach dem Vorlauf entscheidet.
+// Wie bei der Treffer-Wette wird nur gespeichert, was gesetzt wurde, nie das Ergebnis.
+function rouletteStand(wetten, treffer) {
+  const zeiten = [...treffer].sort((a, b) => a - b);
+  let punkte = 0;
+  const liste = wetten.map(w => {
+    const ab = w.t + WETT_VORLAUF, scan = zeiten.find(z => z >= ab);
+    if (scan === undefined) return { ...w, ab, aus: null };
+    const zahl = kesselZahl(Math.floor(scan / 1000)), feld = FELDER[w.feld], aus = feld.trifft(zahl);
+    if (aus) punkte += feld.punkte;
+    return { ...w, ab, zahl, aus, punkte: aus ? feld.punkte : 0, verteilen: aus ? feld.verteilen : 0, trinken: aus ? 0 : 1 };
+  });
+  return { punkte, liste };
 }
 
 // Siegerwette: Hat das Team gewonnen (true), verloren (false), oder ist noch nichts entschieden (null)?
@@ -313,4 +349,4 @@ function abprall(b, wo, zufall = Math.random) {
   return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
