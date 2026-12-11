@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1d6b52">
+<title>Davids Bierpong</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='44' fill='%23ff8c1a'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --tisch: #1d6b52;      /* Grün einer Tischtennisplatte */
+    --tisch-tief: #165541;
+    --weiss: #fff;
+    --ball: #ff8c1a;
+    --tinte: #10241d;
+    --rund: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif;
+    --linie: 3px solid var(--weiss);
+  }
+  /* Kategoriefarben: --farbe ist die Fläche, --auf die Schrift darauf */
+  .s { --farbe: #f5b800; --auf: var(--tinte); }
+  .t { --farbe: #d42b36; --auf: var(--weiss); }
+  .c { --farbe: #7a4bd6; --auf: var(--weiss); }
+  .k { --farbe: #1f4fd8; --auf: var(--weiss); }
+
+  *, ::before, ::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    padding: .75rem;
+    min-height: 100dvh;
+    background: var(--tisch);
+    color: var(--weiss);
+    font: 1.0625rem/1.5 system-ui, sans-serif;
+  }
+  main { max-width: 32rem; margin: 0 auto; }
+  h1 { font: 800 clamp(2.75rem, 14vw, 4.25rem)/.92 var(--rund); letter-spacing: -.02em; margin: 0 0 1rem; text-wrap: balance; }
+  h2 { font: 800 1.5rem/1.15 var(--rund); margin: 0 0 .75rem; }
+  p { margin: 0 0 1rem; }
+  p:last-child { margin-bottom: 0; }
+  :focus-visible { outline: 3px solid var(--weiss); outline-offset: 2px; box-shadow: 0 0 0 8px var(--tinte); }
+
+  /* Die Seite ist die Tischplatte von oben: weiße Kante außen, weiße Linien zwischen den Feldern */
+  .platte { border: var(--linie); }
+  .platte > * { padding: 1.5rem 1.25rem; }
+  .platte > * + * { border-top: var(--linie); }
+
+  .knopf {
+    display: block;
+    width: 100%;
+    padding: .9rem 1.25rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ball);
+    color: var(--tinte);
+    font: 800 1.125rem/1.2 var(--rund);
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .knopf.leise { background: none; color: inherit; box-shadow: inset 0 0 0 3px currentColor; }
+  .knopf.dunkel { background: var(--tinte); color: var(--weiss); }
+  .knopf + .knopf { margin-top: .75rem; }
+
+  /* Startseite: Becher-Dreieck */
+  .rack { display: grid; justify-items: center; margin: 1.5rem 0; }
+  .reihe { display: flex; gap: .3rem; }
+  .reihe + .reihe { margin-top: -.25rem; }
+  .becher {
+    width: 4rem;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border: 4px solid var(--weiss);
+    border-radius: 50%;
+    background: var(--farbe);
+    box-shadow: inset 0 0 0 5px rgb(0 0 0 / .18);
+    font-size: 1.6rem;
+    text-decoration: none;
+  }
+  .legende { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+  .legende li { display: grid; grid-template-columns: 1.1rem 1fr; gap: .7rem; }
+  .legende i { width: 1.1rem; height: 1.1rem; margin-top: .25rem; border: 2px solid var(--weiss); border-radius: 50%; background: var(--farbe); }
+  .legende strong { display: block; font-family: var(--rund); font-weight: 800; }
+
+  /* Die Regeln sind eine Reihenfolge, deshalb nummeriert. Die Nummern sind Bälle. */
+  .regeln { list-style: none; counter-reset: regel; margin: 0 0 1.25rem; padding: 0; display: grid; gap: 1rem; }
+  .regeln li { counter-increment: regel; display: grid; grid-template-columns: 2rem 1fr; gap: .75rem; }
+  .regeln li::before {
+    content: counter(regel);
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--ball);
+    color: var(--tinte);
+    font: 800 1.05rem/2rem var(--rund);
+    text-align: center;
+  }
+  .regeln strong { display: block; font-family: var(--rund); font-weight: 800; }
+
+  /* Kartenseite: der ganze Bildschirm nimmt die Farbe der Kategorie an */
+  body:is(.s, .t, .c, .k) { background: var(--farbe); color: var(--auf); }
+  #karte { min-height: calc(100dvh - 1.5rem); display: grid; grid-template-rows: 1fr auto; gap: 2rem; padding: .5rem; }
+  .karte {
+    align-self: center;
+    padding: 1.5rem 1.5rem 2rem;
+    border-radius: 1.5rem;
+    background: var(--weiss);
+    color: var(--tinte);
+    box-shadow: 0 .6rem 0 rgb(0 0 0 / .22);
+    transform: rotate(-1.5deg);
+  }
+  .karte .sorte { display: flex; align-items: center; gap: .6rem; margin-bottom: 1.5rem; font: 800 1.125rem/1 var(--rund); }
+  .karte .sorte span:first-child { width: 2.75rem; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: var(--farbe); font-size: 1.4rem; }
+  .karte h1 { font-size: clamp(2rem, 10vw, 3rem); line-height: 1; margin-bottom: 1rem; hyphens: auto; overflow-wrap: anywhere; }
+  .karte p { font-size: 1.3125rem; line-height: 1.4; }
+  .karte.neu { animation: ziehen .35s cubic-bezier(.2, .9, .3, 1.2) both; }
+  @keyframes ziehen { from { transform: translateY(30%) rotate(7deg); opacity: 0; } }
+  .textlink { display: block; margin-top: 1rem; padding: .5rem; color: inherit; font-weight: 600; text-align: center; }
+
+  /* Turnierplan */
+  label { display: block; margin-bottom: .5rem; font: 800 1.125rem/1.2 var(--rund); }
+  textarea {
+    display: block;
+    width: 100%;
+    margin-bottom: 1rem;
+    padding: .75rem;
+    border: var(--linie);
+    border-radius: .75rem;
+    background: var(--tisch-tief);
+    color: var(--weiss);
+    font: inherit;
+  }
+  .fehler:empty { display: none; }
+  .fehler { padding: .6rem .8rem; border-radius: .75rem; background: var(--weiss); color: var(--tinte); font-weight: 600; }
+  .sieger { padding: 1rem; border-radius: 1rem; background: var(--ball); color: var(--tinte); font: 800 1.5rem/1.15 var(--rund); text-align: center; }
+  #t-baum section { margin: 1.5rem 0; }
+  /* Ein Spiel ist ein Kasten mit zwei Zeilen, damit auch lange Teamnamen in eine Zeile passen */
+  .spiel { display: grid; margin-bottom: .75rem; }
+  .team {
+    min-height: 3rem;
+    padding: .6rem .9rem;
+    border: var(--linie);
+    border-radius: .75rem .75rem 0 0;
+    background: none;
+    color: var(--weiss);
+    font: 700 1.0625rem/1.2 var(--rund);
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .team + .team { border-top: 0; border-radius: 0 0 .75rem .75rem; }
+  .team:focus-visible { position: relative; z-index: 1; }
+  .team[aria-pressed="true"] { background: var(--weiss); color: var(--tinte); }
+  .team[aria-pressed="true"]::before { content: "✓ "; }
+  .team:disabled { border-style: dashed; opacity: .65; cursor: default; }
+  .freilos { margin-bottom: .6rem; }
+
+  /* Widmung: ein Ball fällt auf die Platte */
+  .ball { width: 3rem; aspect-ratio: 1; margin-bottom: 1.25rem; border-radius: 50%; background: var(--ball); box-shadow: inset -.35rem -.35rem 0 rgb(0 0 0 / .15); animation: aufprall 1.2s both; }
+  @keyframes aufprall {
+    0% { transform: translateY(-70vh); animation-timing-function: ease-in; }
+    45% { transform: none; animation-timing-function: ease-out; }
+    64% { transform: translateY(-5rem); animation-timing-function: ease-in; }
+    80% { transform: none; animation-timing-function: ease-out; }
+    90% { transform: translateY(-1.25rem); animation-timing-function: ease-in; }
+    100% { transform: none; }
+  }
+  .von { font: 800 1.5rem/1.2 var(--rund); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .karte.neu, .ball { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<main id="start" class="platte">
+  <header>
+    <h1>Davids Bierpong</h1>
+    <p>Jeder Becher trägt einen Code. Wer getroffen wird, scannt ihn und zieht eine Karte.</p>
+  </header>
+
+  <section aria-labelledby="h-becher">
+    <h2 id="h-becher">So stehen die Becher</h2>
+    <p>Zehn Becher pro Seite, die Spitze zeigt zur Tischmitte. Tipp auf einen Becher, um ohne Sticker eine Karte zu ziehen.</p>
+    <div id="rack" class="rack"></div>
+    <ul id="legende" class="legende"></ul>
+  </section>
+
+  <section aria-labelledby="h-regeln">
+    <h2 id="h-regeln">Regeln</h2>
+    <ol class="regeln">
+      <li><div><strong>Aufbauen</strong> Zwei Teams, je zehn Becher im Dreieck. Die Sticker zeigen zum Gegner, damit er sieht, worauf er zielt.</div></li>
+      <li><div><strong>Werfen</strong> Die Teams sind abwechselnd am Zug. In jedem Zug wirft jeder Spieler des Teams einen Ball.</div></li>
+      <li><div><strong>Scannen</strong> Wird ein Becher getroffen, nimmt ihn das getroffene Team, scannt den Code und liest die Karte laut vor.</div></li>
+      <li><div><strong>Trinken und ausführen</strong> Der Becher wird getrunken und kommt vom Tisch. Die Karte gilt zusätzlich. „Du“ ist, wer den Becher trinkt, „der Werfer“, wer getroffen hat.</div></li>
+      <li><div><strong>Gewinnen</strong> Wer zuerst alle Becher des Gegners getroffen hat, gewinnt. Beim letzten Becher stoßen alle an.</div></li>
+    </ol>
+    <p>Aufsetzer, Rerack und Nachwurf regelt ihr vor dem Spiel unter euch.</p>
+    <p>Jeder Becher und jede Karte geht auch alkoholfrei. Niemand muss trinken.</p>
+  </section>
+
+  <nav aria-label="Mehr">
+    <a class="knopf" href="?p=turnier">Turnierplan öffnen</a>
+    <a class="knopf leise" href="druck.html">Sticker drucken</a>
+  </nav>
+</main>
+
+<main id="karte" hidden>
+  <article id="k-karte" class="karte" aria-live="polite">
+    <p class="sorte"><span id="k-symbol" aria-hidden="true"></span><span id="k-sorte"></span></p>
+    <h1 id="k-titel"></h1>
+    <p id="k-text"></p>
+  </article>
+  <div>
+    <button id="k-neu" class="knopf dunkel" type="button">Nächste Karte ziehen</button>
+    <a class="textlink" href="./">Regeln ansehen</a>
+  </div>
+</main>
+
+<main id="turnier" class="platte" hidden>
+  <header>
+    <h1>Turnierplan</h1>
+    <p>K.-o.-System: Wer verliert, ist raus. Der Plan bleibt auf diesem Gerät gespeichert.</p>
+  </header>
+  <form id="t-form">
+    <label for="t-teams">Teams, eins pro Zeile</label>
+    <textarea id="t-teams" rows="6" autocomplete="off" aria-describedby="t-fehler"></textarea>
+    <p id="t-fehler" class="fehler" role="alert"></p>
+    <button class="knopf">Teams auslosen</button>
+  </form>
+  <section id="t-plan" aria-label="Spiele" hidden>
+    <p id="t-sieger" class="sieger" role="status" hidden></p>
+    <p>Tipp auf das Team, das gewonnen hat.</p>
+    <div id="t-baum"></div>
+    <button id="t-neu" class="knopf leise" type="button">Neues Turnier starten</button>
+  </section>
+  <nav aria-label="Zurück">
+    <a class="knopf leise" href="./">Regeln ansehen</a>
+  </nav>
+</main>
+
+<main id="david" class="platte" hidden>
+  <header>
+    <div class="ball" aria-hidden="true"></div>
+    <h1>Alles Gute zum Geburtstag, David!</h1>
+    <p>Das hier ist dein eigenes Bierpong. Kleb die Sticker auf die Becher, und jeder Treffer zieht eine Karte: Schlücke, Trickshots, Chaos und ein Königsbecher pro Seite.</p>
+    <p>Es funktioniert auf jeder Party, nicht nur heute. Neue Sticker kannst du jederzeit nachdrucken.</p>
+    <p class="von">Felix</p>
+  </header>
+  <nav aria-label="Weiter">
+    <a class="knopf" href="./">Regeln ansehen</a>
+  </nav>
+</main>
+
+<script src="karten.js"></script>
+<script src="logik.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const el = (tag, attrs = {}, ...kinder) => {
+    const e = document.createElement(tag);
+    for (const [name, wert] of Object.entries(attrs)) e.setAttribute(name, wert);
+    e.append(...kinder);
+    return e;
+  };
+  // Der Speicher kann fehlen (privater Modus). Dann läuft alles ohne Gedächtnis weiter.
+  const lies = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  const merke = (key, wert) => { try { localStorage.setItem(key, JSON.stringify(wert)); } catch {} };
+  const zeige = id => document.querySelectorAll("main").forEach(m => m.hidden = m.id !== id);
+
+  // Startseite: Dreieck und Legende aus karten.js
+  const proSeite = k => AUFBAU.join("").split(k).length - 1;
+  $("rack").append(...AUFBAU.map(reihe => el("div", { class: "reihe" }, ...[...reihe].map(k =>
+    el("a", { class: "becher " + k, href: "?k=" + k, "aria-label": KATEGORIEN[k].name + ": Karte ziehen" }, KATEGORIEN[k].symbol)))));
+  $("legende").append(...Object.entries(KATEGORIEN).map(([k, sorte]) =>
+    el("li", { class: k }, el("i"), el("span", {}, el("strong", {}, `${sorte.symbol} ${sorte.name}`), `${proSeite(k)} Becher pro Seite. ${sorte.kurz}.`))));
+
+  const frage = new URLSearchParams(location.search);
+  const k = frage.get("k"), seite = frage.get("p");
+  // Der Wert aus der Adresse zählt nur, wenn es die Kategorie wirklich gibt.
+  if (k && Object.hasOwn(KATEGORIEN, k) && KATEGORIEN[k].karten.length) karteStarten(k);
+  else if (seite === "turnier") turnierStarten();
+  else if (seite === "david") { document.title = "Alles Gute, David"; zeige("david"); }
+
+  function karteStarten(k) {
+    const sorte = KATEGORIEN[k], key = "bierpong-gesehen-" + k;
+    let gesehen = lies(key);
+    document.body.className = k;
+    document.title = sorte.name + " – Davids Bierpong";
+    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue("--farbe").trim();
+    $("k-symbol").textContent = sorte.symbol;
+    $("k-sorte").textContent = sorte.name;
+    const ziehen = () => {
+      const zug = zieheKarte(sorte.karten.length, Array.isArray(gesehen) ? gesehen : []);
+      gesehen = zug.gesehen;
+      merke(key, gesehen);
+      [$("k-titel").textContent, $("k-text").textContent] = sorte.karten[zug.index];
+      const karte = $("k-karte");
+      karte.classList.remove("neu");
+      void karte.offsetWidth; // Animation neu starten
+      karte.classList.add("neu");
+    };
+    $("k-neu").onclick = ziehen;
+    ziehen();
+    zeige("karte");
+  }
+
+  function turnierStarten() {
+    const KEY = "bierpong-turnier";
+    let t = lies(KEY);
+    const rundenName = (r, runden) => ["Finale", "Halbfinale", "Viertelfinale"][runden - 1 - r] ?? "Runde " + (r + 1);
+
+    function baumBauen() {
+      const runden = rundenAnzahl(t);
+      if (!Number.isInteger(runden) || runden < 1) throw new Error("Speicherstand ungültig");
+      return Array.from({ length: runden }, (_, r) => {
+        const runde = el("section", {}, el("h2", {}, rundenName(r, runden)));
+        for (let m = 0; m < t.runde1.length >> r; m++) {
+          const [a, b] = paarung(t, r, m), gewinner = sieger(t, r, m);
+          if (r === 0 && b === null) { runde.append(el("p", { class: "freilos" }, "Freilos für " + a)); continue; }
+          const knopf = (name, i) => {
+            const platz = `${r}-${m}-${i}`;
+            const btn = el("button", { type: "button", class: "team", "data-platz": platz, "aria-pressed": name !== null && name === gewinner }, name ?? "noch offen");
+            btn.disabled = a === null || b === null;
+            btn.onclick = () => { t = setzeSieger(t, r, m, name); merke(KEY, t); malen(`[data-platz="${platz}"]`); };
+            return btn;
+          };
+          runde.append(el("div", { class: "spiel", role: "group", "aria-label": `${a ?? "noch offen"} gegen ${b ?? "noch offen"}` }, knopf(a, 0), knopf(b, 1)));
+        }
+        return runde;
+      });
+    }
+
+    function malen(fokus) {
+      let baum = null;
+      try { baum = t && baumBauen(); } catch { t = null; merke(KEY, null); } // kaputter Speicherstand: von vorn
+      $("t-form").hidden = !!baum;
+      $("t-plan").hidden = !baum;
+      if (!baum) return;
+      $("t-baum").replaceChildren(...baum);
+      const gesamt = sieger(t, rundenAnzahl(t) - 1, 0);
+      $("t-sieger").hidden = !gesamt;
+      $("t-sieger").textContent = gesamt ? `🏆 Turniersieger: ${gesamt}` : "";
+      if (fokus) document.querySelector(fokus)?.focus(); // die Knöpfe wurden neu gebaut, Fokus zurückholen
+    }
+
+    $("t-form").onsubmit = e => {
+      e.preventDefault();
+      const namen = $("t-teams").value.split("\n").map(name => name.trim()).filter(Boolean);
+      const doppelt = namen.find((name, i) => namen.indexOf(name) !== i);
+      const fehler = namen.length < 2 ? "Trag mindestens zwei Teams ein, eins pro Zeile."
+        : doppelt ? `„${doppelt}“ steht zweimal in der Liste. Gib jedem Team einen eigenen Namen.` : "";
+      $("t-fehler").textContent = fehler;
+      if (fehler) return;
+      t = neuesTurnier(mischen(namen));
+      merke(KEY, t);
+      malen(".team:not(:disabled)");
+    };
+    $("t-neu").onclick = () => {
+      if (!confirm("Den aktuellen Turnierplan löschen?")) return;
+      t = null;
+      merke(KEY, null);
+      malen();
+      $("t-teams").focus();
+    };
+
+    document.title = "Turnierplan – Davids Bierpong";
+    malen();
+    zeige("turnier");
+  }
+</script>
+</body>
+</html>

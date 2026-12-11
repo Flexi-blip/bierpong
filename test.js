@@ -1,0 +1,72 @@
+// Selbsttest für Karten und Spiellogik. Aufruf: node test.js
+const assert = require("node:assert/strict");
+const { KATEGORIEN, AUFBAU } = require("./karten.js");
+const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger } = require("./logik.js");
+
+// Karten: jede Kategorie hat gültige, eindeutige Karten
+assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
+for (const [k, kat] of Object.entries(KATEGORIEN)) {
+  assert.ok(kat.name && kat.symbol && kat.kurz, `Kategorie ${k} unvollständig`);
+  assert.ok(kat.karten.length >= 1, `Kategorie ${k} hat keine Karten`);
+  for (const karte of kat.karten) {
+    assert.ok(Array.isArray(karte) && karte.length === 2, `Karte in ${k} braucht genau Titel und Text: ${JSON.stringify(karte)}`);
+    assert.ok(karte.every(teil => typeof teil === "string" && teil.trim()), `Leerer Titel oder Text in ${k}: ${JSON.stringify(karte)}`);
+  }
+  const titel = kat.karten.map(karte => karte[0]);
+  assert.equal(new Set(titel).size, titel.length, `Doppelter Kartentitel in ${k}`);
+}
+
+// Aufbau: zehn Becher, nur bekannte Kategorien
+const becher = [...AUFBAU.join("")];
+assert.equal(becher.length, 10);
+assert.ok(becher.every(k => k in KATEGORIEN));
+
+// Karten ziehen: erst alle einmal, dann neu mischen ohne direkte Wiederholung
+for (let lauf = 0; lauf < 200; lauf++) {
+  let gesehen = [], letzte;
+  const gezogen = [];
+  for (let i = 0; i < 10; i++) ({ index: letzte, gesehen } = zieheKarte(10, gesehen), gezogen.push(letzte));
+  assert.equal(new Set(gezogen).size, 10, "Wiederholung, bevor der Stapel durch war");
+  const danach = zieheKarte(10, gesehen);
+  assert.notEqual(danach.index, letzte, "Letzte Karte direkt wiederholt");
+  assert.deepEqual(danach.gesehen, [danach.index]);
+}
+assert.equal(zieheKarte(1, [0]).index, 0, "Stapel mit einer Karte");
+assert.ok(zieheKarte(3, [7, 99, "x"]).index < 3, "Alte Merkliste nach gekürztem Stapel");
+
+// Mischen behält alle Teams
+assert.deepEqual(mischen(["a", "b", "c", "d"]).sort(), ["a", "b", "c", "d"]);
+
+// Turnier: für jede Teamzahl ein gültiger Baum, der sich bis zum Sieger durchspielen lässt
+for (let n = 2; n <= 33; n++) {
+  const teams = Array.from({ length: n }, (_, i) => "Team " + (i + 1));
+  let t = neuesTurnier(teams);
+  assert.deepEqual(t.runde1.flat().filter(Boolean).sort(), [...teams].sort(), `${n} Teams: jedes Team genau einmal`);
+  assert.ok(t.runde1.every(([a]) => a !== null), `${n} Teams: Freilos gegen Freilos`);
+  const runden = rundenAnzahl(t);
+  assert.equal(2 ** runden, t.runde1.length * 2);
+  assert.equal(sieger(t, runden - 1, 0), n === 2 ? null : sieger(t, runden - 1, 0)); // wirft nicht
+  for (let r = 0; r < runden; r++)
+    for (let m = 0; m < t.runde1.length >> r; m++) {
+      const [a, b] = paarung(t, r, m);
+      if (r === 0 && b === null) { assert.equal(sieger(t, r, m), a); continue; }
+      assert.ok(a !== null && b !== null, `${n} Teams: Runde ${r} Spiel ${m} unvollständig`);
+      t = setzeSieger(t, r, m, b);
+      assert.equal(sieger(t, r, m), b);
+    }
+  assert.ok(teams.includes(sieger(t, runden - 1, 0)), `${n} Teams: kein Turniersieger`);
+}
+
+// Ein geändertes Ergebnis lässt alle Folgespiele verfallen, andere Äste bleiben
+let t = neuesTurnier(["A", "B", "C", "D", "E", "F", "G", "H"]); // A-H, B-G, C-F, D-E
+for (const [r, m, name] of [[0, 0, "A"], [0, 1, "B"], [0, 2, "C"], [0, 3, "D"], [1, 0, "A"], [1, 1, "C"], [2, 0, "A"]]) t = setzeSieger(t, r, m, name);
+assert.equal(sieger(t, 2, 0), "A");
+assert.equal(setzeSieger(t, 0, 0, "A"), t, "Gleiches Ergebnis ändert nichts");
+t = setzeSieger(t, 0, 1, "G");
+assert.deepEqual(paarung(t, 1, 0), ["A", "G"]);
+assert.equal(sieger(t, 1, 0), null, "Halbfinale muss neu gespielt werden");
+assert.equal(sieger(t, 2, 0), null, "Finale muss neu gespielt werden");
+assert.equal(sieger(t, 1, 1), "C", "Anderer Ast bleibt");
+assert.equal(sieger({ ...t, tipps: { ...t.tipps, "1-0": "Z" } }, 1, 0), null, "Unbekannter Name zählt nicht");
+
+console.log("Alles in Ordnung.");
