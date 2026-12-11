@@ -15,7 +15,7 @@ const KATEGORIEN = {
   s: {
     name: "Schluck",
     symbol: "🍺",
-    kurz: "Schlücke verteilen, verwetten und einsammeln",
+    kurz: "Schlücke verteilen und kassieren",
     karten: [
       ["Verteiler", "Verteile {3} an wen du willst. Aufteilen ist erlaubt."],
       ["Trinkbuddy", "Wähle jemanden aus. Bis zum Spielende trinkt die Person jedes Mal {1} mit, wenn du trinkst."],
@@ -66,7 +66,7 @@ const KATEGORIEN = {
   k: {
     name: "Königsbecher",
     symbol: "👑",
-    kurz: "Sonderrechte für alle, die ihn trinken",
+    kurz: "Sonderrechte für den, der ihn trinkt",
     karten: [
       ["Königsschuss", "Du wirfst sofort einen Extraball. Trifft er, fliegt ein zweiter Becher deiner Wahl raus."],
       ["Dekret", "Verteile {5}, wie du willst. Wer sich beschwert, bekommt {1} dazu."],

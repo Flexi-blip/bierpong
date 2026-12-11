@@ -125,7 +125,7 @@ async function scannerOeffnen() {
   const dialog = $("scanner"), video = $("sc-video"), status = $("sc-status");
   if (dialog.open) return;
   let strom = null;
-  status.textContent = "Halte den Code des getroffenen Bechers in den Rahmen.";
+  status.textContent = "Becher-Code in den Rahmen halten.";
   // Geht der Scan nicht (nasser Sticker, keine Kamera), zieht ein Tipp auf die Becherfarbe dieselbe Karte.
   $("sc-becher").replaceChildren(...Object.entries(KATEGORIEN).map(([k, sorte]) =>
     el("a", { class: "becher " + k, href: "?k=" + k, "aria-label": sorte.name + ": Karte ziehen" }, el("span", { "aria-hidden": "true" }, sorte.symbol))));
@@ -152,11 +152,11 @@ async function scannerOeffnen() {
         location.href = "?k=" + k; // immer die eigene Seite, egal was im Code steht
         return;
       }
-      if (text) status.textContent = "Das ist kein Becher-Code. Halte einen Becher in den Rahmen.";
+      if (text) status.textContent = "Das ist kein Becher-Code.";
       await new Promise(weiter => setTimeout(weiter, 120));
     }
   } catch {
-    status.textContent = "Der Scanner startet nicht. Erlaube den Zugriff auf die Kamera oder tipp unten die Farbe des Bechers an.";
+    status.textContent = "Die Kamera geht nicht. Erlaub den Zugriff oder tipp unten die Becherfarbe an.";
   }
 }
 
@@ -418,7 +418,7 @@ function karteStarten(k) {
   // Spieler scannen den nächsten Becher. Zuschauer haben keinen Becher: Sie ziehen fürs nächste Spiel einfach die nächste Karte.
   if (zuschauer) $("k-scan").textContent = "Neue Karte fürs nächste Spiel";
   $("k-scan").onclick = zuschauer ? () => wechseln("") : scannerOeffnen;
-  $("k-neu").onclick = () => wechseln(`Übersprungen: Dafür trinkst du ${preis()}.`);
+  $("k-neu").onclick = () => wechseln(`Übersprungen. Trink ${preis()}.`);
   zeige("karte"); // erst zeigen, dann einpassen: versteckt lässt sich nichts messen
   neueKarte();
   if (!zuschauer) trefferMelden();
@@ -444,7 +444,7 @@ function turnierStarten() {
       const { time } = await tischSenden({ art: "turnier", t, z });
       if (stempel.z === z && Number.isFinite(time)) merke(STEMPEL, stempel = { zeit: time, z });
     } catch {
-      if (stempel.z === z) $("t-status").textContent = "Keine Verbindung: Diese Änderung steht gerade nur auf diesem Handy.";
+      if (stempel.z === z) $("t-status").textContent = "Kein Netz. Das steht gerade nur auf diesem Handy.";
     }
   }
   function baumBauen() {
@@ -499,9 +499,9 @@ function turnierStarten() {
     e.preventDefault();
     const namen = $("t-teams").value.split("\n").map(name => name.trim()).filter(Boolean);
     const doppelt = namen.find((name, i) => namen.indexOf(name) !== i);
-    const fehler = namen.length < 2 ? "Trag mindestens zwei Teams ein, eins pro Zeile."
-      : doppelt ? `„${doppelt}“ steht zweimal in der Liste. Gib jedem Team einen eigenen Namen.`
-      : !gueltigesTurnier(neuesTurnier(namen)) ? "So geht es nicht: höchstens 64 Teams und 80 Zeichen pro Name." : "";
+    const fehler = namen.length < 2 ? "Es braucht mindestens zwei Teams."
+      : doppelt ? `„${doppelt}“ steht zweimal drin.`
+      : !gueltigesTurnier(neuesTurnier(namen)) ? "Höchstens 64 Teams und 80 Zeichen pro Name." : "";
     $("t-fehler").textContent = fehler;
     if (fehler) return;
     t = neuerPlan(namen);
@@ -510,7 +510,7 @@ function turnierStarten() {
     malen(".team:not(:disabled)");
   };
   $("t-neu").onclick = () => {
-    if (!confirm("Den aktuellen Turnierplan löschen? Das gilt für alle Handys.")) return;
+    if (!confirm("Turnierplan für alle löschen?")) return;
     t = null;
     merke(KEY, null);
     teilen();
@@ -588,8 +588,8 @@ function teamsStarten() {
       $("m-rest-titel").hidden = !teams || !rest.length;
       $("m-liste").replaceChildren(...rest.map(chip));
       groessen.forEach((knopf, i) => knopf.setAttribute("aria-pressed", i + 2 === groesse));
-      $("m-hinweis").textContent = teams && geaendert ? "Seit der Auslosung hat sich die Liste geändert. Lose neu aus, damit die Teams wieder stimmen."
-        : namen.length < 2 ? "Zum Auslosen braucht es mindestens zwei Namen."
+      $("m-hinweis").textContent = teams && geaendert ? "Die Liste hat sich geändert. Am besten neu auslosen."
+        : namen.length < 2 ? "Es braucht mindestens zwei Namen."
         : teams ? "" : `${namen.length} Namen ergeben ${teamAnzahl(namen.length, groesse)} Teams.`;
       $("m-los").textContent = teams ? "Neu auslosen" : "Teams auslosen";
       $("m-los").className = teams ? "knopf leise" : "knopf"; // nach der Auslosung ist das Turnier der nächste Schritt
@@ -612,7 +612,7 @@ function teamsStarten() {
       aufnehmen([await tischSenden({ ...inhalt, z: Date.now() })]); // gilt hier sofort, die anderen Handys bekommen es über den Kanal
     } catch {
       geschafft = false;
-      $(meldung).textContent = "Das hat nicht geklappt, nichts geändert. Prüf die Verbindung und versuch es noch einmal.";
+      $(meldung).textContent = "Hat nicht geklappt. Netz prüfen und noch mal versuchen.";
     }
     beschaeftigt = false;
     malen();
@@ -623,13 +623,13 @@ function teamsStarten() {
     e.preventDefault();
     const name = gueltigerName($("m-name").value);
     const fehler = !name ? "Trag einen Namen ein."
-      : stand.namen.some(n => n.toLowerCase() === name.toLowerCase()) ? `„${name}“ steht schon auf der Liste. Nimm einen anderen Namen.`
-      : stand.namen.length >= SPIELER_MAX ? `Die Liste ist voll: Mehr als ${SPIELER_MAX} Namen gehen nicht.` : "";
+      : stand.namen.some(n => n.toLowerCase() === name.toLowerCase()) ? `„${name}“ steht schon auf der Liste.`
+      : stand.namen.length >= SPIELER_MAX ? `Die Liste ist voll, mehr als ${SPIELER_MAX} gehen nicht.` : "";
     $("m-fehler").textContent = fehler;
     if (!fehler && await senden({ art: "dabei", name }, "m-fehler")) $("m-name").value = "";
   };
   $("m-los").onclick = async () => {
-    if (stand.teams && !confirm("Neu auslosen? Die jetzigen Teams gelten dann nicht mehr.")) return;
+    if (stand.teams && !confirm("Neu auslosen? Die jetzigen Teams sind dann weg.")) return;
     $("m-los").disabled = true;
     await lesen(); // erst nachsehen, ob sich gerade noch jemand eingetragen hat
     const teams = stand.namen.length < 2 ? [] : losen(stand.namen, groesse);
@@ -641,7 +641,7 @@ function teamsStarten() {
   $("m-turnier").onclick = () => {
     if (!stand.teams) return;
     const laeuft = lies("bierpong-turnier") || turnierStand([...bekannt.values()], Date.now())?.t;
-    if (laeuft && !confirm("Es gibt schon einen Turnierplan. Durch einen neuen ersetzen? Das gilt für alle Handys.")) return;
+    if (laeuft && !confirm("Es gibt schon einen Turnierplan. Ersetzen?")) return;
     try {
       sessionStorage.setItem("bierpong-turnier-neu", JSON.stringify(stand.teams.map((team, i) => teamName(stand.teamnamen[i], team)))); // die Turnierseite macht daraus den Plan
       location.href = "?p=turnier";
@@ -649,7 +649,7 @@ function teamsStarten() {
       $("m-status").textContent = "Das geht in diesem Browserfenster nicht. Trag die Teams im Turnierplan von Hand ein.";
     }
   };
-  $("m-leeren").onclick = () => confirm("Alle Namen und Teams löschen? Das gilt für alle Handys.") && senden({ art: "leer" });
+  $("m-leeren").onclick = () => confirm("Alle Namen und Teams für alle löschen?") && senden({ art: "leer" });
 
   const gespeichert = lies(KEY);
   if (Array.isArray(gespeichert)) gespeichert.forEach(merken);
@@ -688,7 +688,7 @@ function wettenStarten() {
     const stand = standVon(konto), letzte = stand.liste.at(-1), laeuft = letzte?.aus === null, fach = serienFach(stand.serie);
     const weg = el("button", { type: "button", "aria-label": konto.name + " entfernen" }, "×");
     weg.onclick = () => {
-      if (!confirm(`${konto.name} von diesem Handy entfernen? Punkte, die nicht eingetragen sind, gehen verloren.`)) return;
+      if (!confirm(`${konto.name} entfernen? Nicht eingetragene Punkte sind dann weg.`)) return;
       setze(konten.filter(k => k.name !== konto.name));
       malen("#w-name");
     };
@@ -705,7 +705,7 @@ function wettenStarten() {
         return knopf;
       }))];
     return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name), weg,
-      el("p", { class: "klein" }, punkteText(stand.punkte) + (stand.serie ? `, Serie ${stand.serie}. ` + (fach > 1 ? `Der nächste Gewinn zählt ${mal(fach)}.` : "Nach 3 Gewinnen in Folge zählt der nächste doppelt.") : "")),
+      el("p", { class: "klein" }, punkteText(stand.punkte) + (stand.serie ? `, Serie ${stand.serie}.` + (fach > 1 ? ` Der nächste Gewinn zählt ${mal(fach)}.` : "") : "")),
       ...(laeuft ? [el("p", { class: "laeuft", "data-f": "laeuft-" + i, tabindex: "-1" }, `${letzte.ja ? "Ein Becher fällt" : "Kein Becher fällt"} in ${dauer(letzte.minuten)}. Bringt ${punkteText(letzte.punkte)}.`,
           el("span", { "data-ab": letzte.ab, "data-bis": letzte.bis }, uhr(letzte, Date.now())))]
         : [...(letzte ? [el("ul", { class: "ergebnis" }, el("li", letzte.aus ? { class: "gut" } : {}, satz(letzte)))] : []), ...reihe(true, "Ein Becher fällt in"), ...reihe(false, "Kein Becher fällt in")]));
@@ -729,8 +729,8 @@ function wettenStarten() {
     $("w-leer").hidden = konten.length > 0;
     $("w-konten").replaceChildren(...konten.map(kontoKasten));
     const letzter = Math.max(...treffer);
-    $("w-treffer").textContent = !konten.length ? "" : treffer.size ? `Letzter gescannter Becher: ${new Date(letzter).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr.` : "Heute wurde noch kein Becher gescannt.";
-    $("w-regel").textContent = kartenText(`Als Treffer zählt jeder gescannte Becher. Die Wette zählt erst ${WETT_VORLAUF / 1000} Sekunden nach dem Setzen: So setzt niemand auf einen Treffer, den er schon gesehen hat. Gewonnen: die Punkte auf dem Knopf, dazu Schlücke zum Verteilen. Verloren: {1} trinken, bei „Kein Becher fällt“ {2}. Nach 3 Gewinnen in Folge zählt der nächste doppelt, nach 6 dreifach. Eine verlorene Wette löscht die Serie.`, runde.stufe);
+    $("w-treffer").textContent = !konten.length ? "" : treffer.size ? `Letzter gescannter Becher: ${new Date(letzter).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr.` : "Noch kein Becher gescannt.";
+    $("w-regel").textContent = kartenText(`Die Wette zählt ab ${WETT_VORLAUF / 1000} Sekunden nach dem Setzen. Verloren heißt {1} trinken, bei „Kein Becher fällt“ {2}. Nach 3 Gewinnen am Stück zählt der nächste doppelt, nach 6 dreifach.`, runde.stufe);
     bild = zustand();
     // Ballregen für frisch gewonnene Wetten, nicht für alte beim Öffnen der Seite
     for (const k of konten) for (const w of standVon(k).liste) if (w.aus) {
@@ -773,16 +773,16 @@ function wettenStarten() {
     $("w-spiele").replaceChildren(...kaesten);
     $("w-setzen").hidden = !offene || !konten.length;
     $("w-sieg-hinweis").textContent = !t ? "Dafür braucht es einen Turnierplan. Zwei Teams reichen."
-      : !t.id ? "Dieser Turnierplan ist älter als das Wettbüro. Startet ein neues Turnier, dann könnt ihr setzen."
+      : !t.id ? "Mit diesem alten Plan geht das nicht. Startet ein neues Turnier."
       : !offene ? "Gerade ist kein Spiel offen."
-      : !konten.length ? "Trag oben einen Namen ein, dann kannst du setzen." : "";
+      : !konten.length ? "Erst oben einen Namen eintragen." : "";
 
     // --- Rangliste: was auf dem Kanal steht, für die Namen auf diesem Handy der Stand von hier
     const zeilen = new Map(stand.leute.map(l => [l.wer, { name: l.name, punkte: l.wurf + l.sieg }]));
     for (const k of konten) { const punkte = standVon(k).punkte; zeilen.set(klein(k.name), { name: k.name, punkte: punkte + sieg(k.name), offen: k.gemeldet !== punkte }); }
     const rang = [...zeilen.values()].sort((x, y) => y.punkte - x.punkte || x.name.localeCompare(y.name, "de"));
     $("w-rang-leer").hidden = rang.length > 0;
-    $("w-rang").replaceChildren(...rang.map(z => el("li", {}, el("span", {}, z.name, ...(z.offen ? [el("small", {}, "noch nicht für alle eingetragen")] : [])), el("strong", {}, punkteText(z.punkte)))));
+    $("w-rang").replaceChildren(...rang.map(z => el("li", {}, el("span", {}, z.name, ...(z.offen ? [el("small", {}, "noch nicht eingetragen")] : [])), el("strong", {}, punkteText(z.punkte)))));
     $("w-melden").hidden = !konten.length;
     $("w-melden").disabled = beschaeftigt || !konten.some(k => k.gemeldet !== standVon(k).punkte);
 
@@ -827,7 +827,7 @@ function wettenStarten() {
       aufnehmen([nachricht]); // gilt hier sofort, die anderen Handys bekommen es über den Kanal
     } catch {
       geschafft = false;
-      $(meldung).textContent = "Das hat nicht geklappt, nichts eingetragen. Prüf die Verbindung und versuch es noch einmal.";
+      $(meldung).textContent = "Hat nicht geklappt. Netz prüfen und noch mal versuchen.";
     }
     beschaeftigt = false;
     malen();
@@ -877,8 +877,8 @@ function spielleiterStarten() {
 
   function malen() {
     const meine = runde.leiter === ich, frei = !runde.leiter;
-    $("l-rolle").textContent = meine ? "Du bist Spielleiter dieser Runde. Tipp auf die Stufe, die für alle gelten soll."
-      : frei ? "Diese Runde hat noch keinen Spielleiter." : "Diese Runde hat schon einen Spielleiter. Nur er stellt um.";
+    $("l-rolle").textContent = meine ? "Du bist Spielleiter. Such die Stufe aus."
+      : frei ? "Noch kein Spielleiter." : "Es gibt schon einen Spielleiter.";
     $("l-stufen").replaceChildren(...Object.entries(STUFEN).map(([id, s]) => {
       const knopf = el("button", { type: "button", class: "team", "aria-pressed": id === runde.stufe }, el("strong", {}, s.name), el("span", {}, s.kurz));
       knopf.disabled = !meine || beschaeftigt;
@@ -904,7 +904,7 @@ function spielleiterStarten() {
       // Gilt sofort. Nachlesen wäre falsch: Der Dienst zeigt die eigene Nachricht oft erst Sekunden später.
       merke("bierpong-runde", runde = gueltigeRunde({ stufe, leiter, bis: zeit * 1000 + RUNDEN_DAUER, zeit, z }, Date.now()));
     } catch {
-      $("l-status").textContent = "Das hat nicht geklappt, nichts geändert. Prüf die Verbindung und tipp noch einmal.";
+      $("l-status").textContent = "Hat nicht geklappt. Netz prüfen und noch mal tippen.";
     }
     beschaeftigt = false;
     malen();

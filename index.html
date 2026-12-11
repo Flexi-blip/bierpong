@@ -22,7 +22,7 @@
 <main id="start" class="platte">
   <header class="kopf">
     <h1>Davids Bierpong</h1>
-    <p>Jeder Becher trägt einen Code. Wer getroffen wird, scannt ihn und zieht eine Karte.</p>
+    <p>Wer getroffen wird, scannt den Becher und zieht eine Karte.</p>
     <button id="s-scan" class="knopf" type="button">Becher scannen</button>
   </header>
 
@@ -35,23 +35,23 @@
       <div id="ball" class="wurfball" aria-hidden="true"></div>
     </div>
     <h2 id="h-becher">So stehen die Becher</h2>
-    <p>Zehn Becher pro Seite, die Spitze zeigt zur Tischmitte. Wer keinen Sticker zur Hand hat, schnippt den Ball oder tippt einen Becher an und zieht so eine Karte.</p>
+    <p>Zehn pro Seite, die Spitze zeigt zur Mitte. Ohne Sticker tippst du einfach einen Becher an.</p>
     <ul id="legende" class="legende"></ul>
   </section>
 
   <section aria-labelledby="h-regeln">
     <h2 id="h-regeln">Regeln</h2>
     <ol class="regeln">
-      <li><div><strong>Aufbauen</strong> Zwei Teams, je zehn Becher im Dreieck. Die Sticker zeigen zum Gegner, damit er sieht, worauf er zielt.</div></li>
-      <li><div><strong>Werfen</strong> Die Teams sind abwechselnd am Zug. In jedem Zug wirft jeder Spieler des Teams einen Ball.</div></li>
-      <li><div><strong>Scannen</strong> Wird ein Becher getroffen, nimmt ihn das getroffene Team, scannt den Code und liest die Karte laut vor.</div></li>
-      <li><div><strong>Trinken und ausführen</strong> Der Becher wird getrunken und kommt vom Tisch. Die Karte gilt zusätzlich. „Du“ ist, wer den Becher trinkt, „der Werfer“, wer getroffen hat.</div></li>
-      <li><div><strong>Gewinnen</strong> Wer zuerst alle Becher des Gegners getroffen hat, gewinnt. Beim letzten Becher stoßen alle an.</div></li>
+      <li><div><strong>Aufbauen</strong> Zwei Teams, je zehn Becher im Dreieck. Sticker zum Gegner.</div></li>
+      <li><div><strong>Werfen</strong> Immer abwechselnd. Pro Zug wirft jeder im Team einen Ball.</div></li>
+      <li><div><strong>Scannen</strong> Becher getroffen? Das getroffene Team scannt ihn und liest die Karte vor.</div></li>
+      <li><div><strong>Trinken</strong> Becher austrinken und vom Tisch nehmen. Die Karte gilt obendrauf. „Du“ ist, wer trinkt, „der Werfer“, wer getroffen hat.</div></li>
+      <li><div><strong>Gewinnen</strong> Wer zuerst alle Becher des Gegners trifft, gewinnt. Beim letzten stoßen alle an.</div></li>
     </ol>
-    <p>Aufsetzer, Rerack und Nachwurf regelt ihr vor dem Spiel unter euch.</p>
-    <p>Wie viel getrunken wird, bestimmt der Spielleiter: Er stellt die Runde auf entspannt, normal oder eskalativ.</p>
-    <p>Wer zuschaut, spielt mit: Im Wettbüro wettet ihr, ob in den nächsten Minuten ein Becher fällt, und setzt Schlücke auf den Sieger. Ohne Handy zieht ihr pro Spiel eine Zuschauer-Karte.</p>
-    <p>Jeder Becher und jede Karte geht auch alkoholfrei. Niemand muss trinken.</p>
+    <p>Aufsetzer, Rerack und Nachwurf macht ihr unter euch aus.</p>
+    <p>Wie hart getrunken wird, stellt der Spielleiter ein.</p>
+    <p>Wer zuschaut, wettet im Wettbüro.</p>
+    <p>Geht alles auch ohne Alkohol.</p>
   </section>
 
   <nav aria-label="Mehr">
@@ -87,7 +87,7 @@
 <main id="turnier" class="platte" hidden>
   <header>
     <h1>Turnierplan</h1>
-    <p>K.-o.-System: Wer verliert, ist raus. Der Plan steht auf jedem Handy, das diese Seite öffnet.</p>
+    <p>Wer verliert, ist raus.</p>
     <p id="t-status" class="fehler" role="alert"></p>
   </header>
   <form id="t-form">
@@ -99,7 +99,7 @@
   </form>
   <section id="t-plan" aria-label="Spiele" hidden>
     <p id="t-sieger" class="sieger" role="status" hidden></p>
-    <p>Tipp auf das Team, das gewonnen hat.</p>
+    <p>Sieger antippen.</p>
     <div id="t-baum"></div>
     <button id="t-neu" class="knopf leise" type="button">Neues Turnier starten</button>
   </section>
@@ -112,7 +112,7 @@
 <main id="wetten" class="platte" hidden>
   <header>
     <h1>Wettbüro</h1>
-    <p>Für alle, die gerade nicht werfen: Wettet, ob in den nächsten Minuten ein Becher fällt, und setzt Schlücke auf den Sieger. Ein Handy reicht für mehrere Leute.</p>
+    <p>Für alle, die gerade nicht werfen.</p>
   </header>
   <form id="w-form">
     <label for="w-name">Wer wettet auf diesem Handy?</label>
@@ -124,15 +124,15 @@
   </form>
   <section aria-labelledby="w-wurf-titel">
     <h2 id="w-wurf-titel">Treffer-Wette</h2>
-    <p>Fällt in den nächsten Minuten ein Becher? Tipp einmal und steck das Handy weg: Jeder gescannte Becher zählt als Treffer, abgerechnet wird von selbst.</p>
-    <p id="w-leer">Trag oben einen Namen ein, dann geht es los.</p>
+    <p>Fällt gleich ein Becher? Jeder gescannte Becher zählt als Treffer.</p>
+    <p id="w-leer">Erst oben einen Namen eintragen.</p>
     <div id="w-konten"></div>
     <p id="w-treffer" class="klein" role="status"></p>
     <p id="w-regel" class="klein"></p>
   </section>
   <section aria-labelledby="w-sieg-titel">
     <h2 id="w-sieg-titel">Siegerwette</h2>
-    <p>Setz 1 bis 5 Schlücke auf ein Team. Gewinnt es, verteilst du sie und bekommst doppelt so viele Punkte. Verliert es, trinkst du sie. Gesetzt ist gesetzt.</p>
+    <p>Setz Schlücke auf ein Team. Gewinnt es, verteilst du sie. Verliert es, trinkst du sie. Gesetzt ist gesetzt.</p>
     <p id="w-sieg-hinweis" role="status"></p>
     <div id="w-setzen" hidden>
       <div id="w-wer-zeile">
@@ -147,11 +147,11 @@
   </section>
   <section aria-labelledby="w-rang-titel">
     <h2 id="w-rang-titel">Wettkönig</h2>
-    <p id="w-rang-leer">Noch hat niemand Punkte eingetragen.</p>
+    <p id="w-rang-leer">Noch keine Punkte.</p>
     <ol id="w-rang" class="rang"></ol>
     <button id="w-melden" class="knopf leise" type="button">Punkte für alle eintragen</button>
     <p id="w-melde-status" class="fehler" role="alert"></p>
-    <p class="klein">Nach dem letzten Spiel verteilt der Erste 5 Schlücke, der Letzte trinkt 3. Namen, Wetten und Punkte liegen zwölf Stunden bei einem öffentlichen Nachrichtendienst.</p>
+    <p class="klein">Am Ende verteilt der Erste 5 Schlücke, der Letzte trinkt 3.</p>
   </section>
   <nav aria-label="Weiter">
     <a class="knopf leise" href="?p=turnier">Turnierplan öffnen</a>
@@ -163,7 +163,7 @@
 <main id="teams" class="platte" hidden>
   <header>
     <h1>Teams auslosen</h1>
-    <p>Alle tragen sich ein, dann lost ein Handy die Teams aus. Jedes Handy zeigt dieselbe Liste: Es geht mit einem Handy für alle, einem pro Team oder jeder mit seinem.</p>
+    <p>Alle tragen sich ein, einer lost aus.</p>
   </header>
   <form id="m-form">
     <label for="m-name">Name eintragen</label>
@@ -172,7 +172,7 @@
       <button class="knopf">Eintragen</button>
     </div>
     <p id="m-fehler" class="fehler" role="alert"></p>
-    <p class="klein">Ein Vor- oder Spitzname reicht. Die Namen liegen zwölf Stunden bei einem öffentlichen Nachrichtendienst.</p>
+    <p class="klein">Spitzname reicht.</p>
   </form>
   <section aria-labelledby="m-titel">
     <h2 id="m-titel" tabindex="-1">Dabei</h2>
@@ -199,8 +199,8 @@
   <header>
     <div class="gruss-ball" aria-hidden="true"></div>
     <h1>Alles Gute zum Geburtstag, David!</h1>
-    <p>Das hier ist dein eigenes Bierpong. Kleb die Sticker auf die Becher, und jeder Treffer zieht eine Karte: Schlücke, Trickshots, Chaos und ein Königsbecher pro Seite.</p>
-    <p>Es funktioniert auf jeder Party, nicht nur heute. Neue Sticker kannst du jederzeit nachdrucken.</p>
+    <p>Dein eigenes Bierpong. Sticker auf die Becher, und bei jedem Treffer gibt’s eine Karte.</p>
+    <p>Sticker kannst du jederzeit nachdrucken.</p>
     <p class="von">Felix</p>
   </header>
   <nav aria-label="Weiter">
@@ -211,14 +211,14 @@
 <main id="spielleiter" class="platte" hidden>
   <header>
     <h1>Spielleiter</h1>
-    <p>Der Spielleiter stellt den Härtegrad der Runde ein. Er gilt auf jedem Handy für alle Karten, die danach gezogen werden.</p>
+    <p>Stellt ein, wie hart getrunken wird. Gilt für alle.</p>
   </header>
   <section aria-label="Härtegrad der Runde">
     <p id="l-rolle" role="status"></p>
     <div id="l-stufen" class="stufen"></div>
     <button id="l-knopf" class="knopf" type="button"></button>
     <p id="l-status" class="fehler" role="alert"></p>
-    <p class="klein">Die Runde endet von selbst zwölf Stunden nach der letzten Änderung. Danach gilt wieder normal.</p>
+    <p class="klein">Nach zwölf Stunden gilt wieder normal.</p>
   </section>
   <nav aria-label="Zurück">
     <a class="knopf leise" href="./">Regeln ansehen</a>

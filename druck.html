@@ -90,10 +90,10 @@
 <header class="hinweis">
   <h1>Sticker drucken</h1>
   <ol>
-    <li>Wähl das Format deiner Etikettenbögen. Es steht auf der Packung: Breite × Höhe und die Anzahl pro Blatt.</li>
-    <li>Mach zuerst einen Probedruck mit Hilfslinien auf normalem Papier und halte ihn mit einem Etikettenbogen gegen das Licht. Sitzt alles etwas daneben, gleichst du das mit „Verschieben“ aus.</li>
+    <li>Das Format steht auf der Packung der Etiketten.</li>
+    <li>Erst mit Hilfslinien auf normalem Papier drucken und gegen einen Etikettenbogen halten. Sitzt es schief, mit „Verschieben“ ausgleichen.</li>
     <li>Im Druckdialog: Größe 100 %, Ränder „Keine“, Kopf- und Fußzeilen aus.</li>
-    <li>Becher werden nass. Kleb klares Klebeband über die Sticker, wenn die Etiketten nicht wasserfest sind.</li>
+    <li>Etiketten nicht wasserfest? Klares Klebeband drüber.</li>
   </ol>
   <div class="regler">
     <label>Format der Etiketten <select id="format"></select></label>
@@ -159,7 +159,7 @@
       $("boegen").insertAdjacentHTML("beforeend", `<section class="blatt"><div class="raster">${liste.slice(i, i + proBlatt).map(etikett).join("")}</div></section>`);
     }
     const blaetter = liste.length / proBlatt;
-    $("inhalt").textContent = `${blaetter === 1 ? "Ein Blatt" : blaetter + " Blätter"}: ${becher.length} Becher-Sticker für beide Tischseiten, die Geschenkkarte für David, ein Regel-Sticker für den Tisch, ein Spielleiter-Sticker${ersatz ? ` und ${ersatz} Ersatz-Sticker` : ""}. Die ersten ${Math.min(proBlatt, liste.length)} Etiketten stehen auf Blatt 1.`;
+    $("inhalt").textContent = `${blaetter === 1 ? "Ein Blatt" : blaetter + " Blätter"}: ${becher.length} Becher-Sticker, Geschenkkarte, Regeln, Spielleiter${ersatz ? ` und ${ersatz} als Ersatz` : ""}.`;
   }
 
   for (const id of ["format", "dx", "dy", "linien"]) $(id).addEventListener("change", aufbauen);
