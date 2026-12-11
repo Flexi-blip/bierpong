@@ -21,11 +21,15 @@ Spielen: https://flexi-blip.github.io/bierpong/
 
 ## Karten ändern
 
-Alle Karten stehen in `karten.js`. Jede Karte ist eine Zeile nach dem Muster `["Titel", "Was passiert."],`. Zeile ändern, löschen oder eine neue einfügen, speichern, hochladen. Die Sticker bleiben gültig, weil der QR-Code nur die Kategorie enthält und nicht die einzelne Karte.
+Alle Karten stehen in `karten.js`, die Karten der Becher unter `KATEGORIEN`, die Zuschauer-Karten unter `ZUSCHAUER`. Jede Karte ist eine Zeile nach dem Muster `["Titel", "Was passiert."],`. Zeile ändern, löschen oder eine neue einfügen, speichern, hochladen. Die Sticker bleiben gültig, weil der QR-Code nur die Kategorie enthält und nicht die einzelne Karte.
 
 Schlücke stehen als Zahl in geschweiften Klammern: Aus `{2}` wird auf der Karte „2 Schlücke“, aus `{1}` „einen Schluck“. Der Härtegrad rechnet diese Zahlen um.
 
 Nach einer Änderung prüft `node test.js`, ob alles noch stimmt.
+
+## Zuschauer-Karten
+
+Wer gerade nicht spielt, zieht auf der Startseite eine Zuschauer-Karte (`?k=z`), eine pro Spiel: Wetten mit anderen Zuschauern und auf die Spieler. Sie liegen auf keinem Becher und haben keinen Sticker. Der Härtegrad der Runde gilt auch für sie.
 
 ## Offline und Aktualisierungen
 

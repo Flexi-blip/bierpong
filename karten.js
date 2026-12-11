@@ -86,6 +86,26 @@ const KATEGORIEN = {
 // Daraus ergibt sich auch, wie viele Sticker pro Kategorie gedruckt werden.
 const AUFBAU = ["stst", "ckc", "st", "s"];
 
+// Karten für alle, die gerade nicht spielen. Sie liegen auf keinem Becher: Zuschauer ziehen sie über die Startseite, eine pro Spiel.
+// „Zuschauer“ ist, wer die Karte zieht; „Spieler“ sind die beiden Teams am Tisch.
+const ZUSCHAUER = {
+  name: "Zuschauer",
+  symbol: "👀",
+  kurz: "Wetten mit anderen Zuschauern und auf die Spieler",
+  karten: [
+    ["Siegerwette", "Such dir einen anderen Zuschauer. Jeder tippt auf ein Team, aber nicht auf dasselbe. Wessen Team das Spiel verliert, trinkt {3}."],
+    ["Nächster Treffer", "Wette mit einem anderen Zuschauer, welches Team den nächsten Becher trifft. Wer falsch liegt, trinkt {2}."],
+    ["Schätzfrage", "Schätz mit einem anderen Zuschauer, wie viele Würfe es bis zum nächsten Treffer braucht. Wer weiter danebenliegt, trinkt {2}."],
+    ["Farbtipp", "Tipp mit einem anderen Zuschauer, welche Farbe der nächste getroffene Becher hat. Wer falsch liegt, trinkt {1}."],
+    ["Pate", "Such dir einen Spieler aus. Bis zum Spielende gilt: Trifft er oder sie, verteilst du {1}. Trinkt er oder sie einen Becher, trinkst du {1} mit."],
+    ["Schiri", "Du bist bis zum Spielende Schiedsrichter und entscheidest jeden Streit. Wer deine Entscheidung anzweifelt, trinkt {1}."],
+    ["Dreierserie", "Tipp vor jedem der nächsten drei Würfe: Treffer oder daneben. Für jeden richtigen Tipp verteilst du {1}, für jeden falschen trinkst du {1}."],
+    ["Ballholer", "Hol bis zum nächsten Treffer alle Bälle zurück. Danach verteilst du {3} an Zuschauer oder Spieler."],
+    ["Hoher Einsatz", "Wette mit einem anderen Zuschauer auf den Sieger des Spiels. Der Einsatz sind {5}. Wer vor Spielende aussteigt, trinkt sofort {2}."],
+    ["Letzter Becher", "Tipp, welches Team zuerst nur noch einen Becher stehen hat. Liegst du richtig, verteilst du {2}. Liegst du falsch, trinkst du {2}."],
+  ],
+};
+
 // Namen für geloste Teams. Jedes Team bekommt beim Auslosen zufällig einen davon, dahinter steht, wer drin ist.
 // Ändern, löschen oder ergänzen wie bei den Karten: höchstens 20 Zeichen, keiner doppelt, mindestens 20 Stück.
 const TEAMNAMEN = [
@@ -96,4 +116,4 @@ const TEAMNAMEN = [
   "Flaschenpost", "Trinkpause",
 ];
 
-if (typeof module !== "undefined") module.exports = { KATEGORIEN, AUFBAU, TEAMNAMEN };
+if (typeof module !== "undefined") module.exports = { KATEGORIEN, AUFBAU, ZUSCHAUER, TEAMNAMEN };

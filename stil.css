@@ -28,6 +28,7 @@
 .t { --farbe: #d42b36; --auf: var(--weiss); }
 .c { --farbe: #7a4bd6; --auf: var(--weiss); }
 .k { --farbe: #1f4fd8; --auf: var(--weiss); }
+.z { --farbe: #c2277f; --auf: var(--weiss); } /* Zuschauer-Karten: liegen auf keinem Becher */
 
 *, ::before, ::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -169,7 +170,7 @@ p:last-child { margin-bottom: 0; }
 .regeln strong { display: block; font: 800 1.0625rem/1.3 var(--kopf); font-stretch: 108%; }
 
 /* ---------- Kartenseite ---------- */
-body:is(.s, .t, .c, .k) {
+body:is(.s, .t, .c, .k, .z) {
   background: radial-gradient(42rem 34rem at 50% 38%, color-mix(in oklch, var(--farbe), #fff 26%), var(--farbe) 55%, color-mix(in oklch, var(--farbe), #000 38%)) no-repeat var(--farbe);
   color: var(--auf);
 }

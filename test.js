@@ -1,11 +1,12 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
-const { KATEGORIEN, AUFBAU, TEAMNAMEN } = require("./karten.js");
+const { KATEGORIEN, AUFBAU, ZUSCHAUER, TEAMNAMEN } = require("./karten.js");
 const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
-for (const [k, kat] of Object.entries(KATEGORIEN)) {
+assert.ok(!("z" in KATEGORIEN), "„z“ gehört den Zuschauer-Karten");
+for (const [k, kat] of Object.entries({ ...KATEGORIEN, z: ZUSCHAUER })) {
   assert.ok(kat.name && kat.symbol && kat.kurz, `Kategorie ${k} unvollständig`);
   assert.ok(kat.karten.length >= 1, `Kategorie ${k} hat keine Karten`);
   for (const karte of kat.karten) {
@@ -26,7 +27,7 @@ for (const kaputt of [undefined, null, "", "toString", "__proto__", 7, {}]) {
   assert.equal(kartenText("{2}", kaputt), "2 Schlücke");
 }
 for (const stufe of Object.keys(STUFEN))
-  for (const kat of Object.values(KATEGORIEN))
+  for (const kat of [...Object.values(KATEGORIEN), ZUSCHAUER])
     for (const [titel, text] of kat.karten) {
       const fertig = kartenText(text, stufe);
       assert.ok(!/[{}]/.test(fertig), `Klammer bleibt stehen in „${titel}“: ${fertig}`);
