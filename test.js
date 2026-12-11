@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU } = require("./karten.js");
-const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, rundeAusAntwort } = require("./logik.js");
+const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -33,23 +33,39 @@ for (const stufe of Object.keys(STUFEN))
       assert.ok(fertig.length <= 180, `„${titel}“ ist mit ${fertig.length} Zeichen zu lang für die Karte`);
     }
 
-// Runde: Die letzte gültige Nachricht zählt, Fremdes wird übersprungen, und nach 12 Stunden ist alles wieder normal
+// Runde: Die neueste gültige Nachricht zählt, Fremdes wird übersprungen, und nach 12 Stunden ist alles wieder normal
 {
-  const jetzt = 1_800_000_000_000, sek = jetzt / 1000, keine = { stufe: "normal", leiter: "", bis: 0 };
+  const jetzt = 1_800_000_000_000, sek = jetzt / 1000, keine = { stufe: "normal", leiter: "", bis: 0, zeit: 0, z: 0 };
   const zeile = (inhalt, alter = 60, event = "message") => JSON.stringify({ id: "x", time: sek - alter, event, topic: "t", message: typeof inhalt === "string" ? inhalt : JSON.stringify(inhalt) });
+  const stand = (stufe, leiter, alter, z = 0) => ({ stufe, leiter, bis: jetzt - alter * 1000 + RUNDEN_DAUER, zeit: sek - alter, z });
   assert.equal(RUNDEN_DAUER, 12 * 3600 * 1000);
   assert.deepEqual(rundeAusAntwort("", jetzt), keine, "Keine Nachricht heißt keine Runde");
-  assert.deepEqual(rundeAusAntwort(zeile({ stufe: "eskalativ", leiter: "abc12345" }) + "\n", jetzt), { stufe: "eskalativ", leiter: "abc12345", bis: jetzt - 60000 + RUNDEN_DAUER });
-  const mehrere = [zeile({ stufe: "eskalativ", leiter: "abc12345" }, 300), zeile({ stufe: "entspannt", leiter: "def67890" }, 200), "kein json", zeile("auch kein json", 100),
-    zeile({ stufe: "quatsch", leiter: "abc12345" }, 50), zeile({ stufe: "__proto__" }, 40), zeile({ stufe: "eskalativ" }, 30, "open"), ""].join("\n");
-  assert.deepEqual(rundeAusAntwort(mehrere, jetzt), { stufe: "entspannt", leiter: "def67890", bis: jetzt - 200000 + RUNDEN_DAUER }, "Die letzte gültige Nachricht zählt");
+  assert.deepEqual(rundeAusAntwort(zeile({ stufe: "eskalativ", leiter: "abc12345", z: 7 }) + "\n", jetzt), stand("eskalativ", "abc12345", 60, 7));
+  const mehrere = [zeile({ stufe: "eskalativ", leiter: "abc12345" }, 300), zeile({ stufe: "entspannt", leiter: "def67890" }, 200),
+    zeile({ stufe: "quatsch" }, 100), zeile("kein json", 90), "{kaputt", zeile({ stufe: "eskalativ" }, 80, "open"), ""].join("\n");
+  assert.deepEqual(rundeAusAntwort(mehrere, jetzt), stand("entspannt", "def67890", 200), "Die neueste gültige Nachricht zählt");
   assert.deepEqual(rundeAusAntwort(zeile({ stufe: "eskalativ", leiter: "abc12345" }, 13 * 3600), jetzt), keine, "Nach 12 Stunden ist die Runde vorbei");
   assert.equal(rundeAusAntwort(zeile({ stufe: "eskalativ", leiter: "<script>alert(1)</script>" }), jetzt).leiter, "", "Unsinn als Spielleiter-Kennung");
-  assert.deepEqual(rundeAusAntwort(zeile({ stufe: "normal", leiter: "" }), jetzt), { stufe: "normal", leiter: "", bis: jetzt - 60000 + RUNDEN_DAUER }, "Runde beendet");
+  assert.deepEqual(rundeAusAntwort(zeile({ stufe: "normal", leiter: "" }), jetzt), stand("normal", "", 60), "Runde beendet");
+  // Der Dienst liefert durcheinander (so gemessen): Die Reihenfolge der Zeilen darf nichts entscheiden
+  const wirr = [zeile({ stufe: "eskalativ", leiter: "abc12345", z: 2000 }, 10), zeile({ stufe: "entspannt", leiter: "abc12345", z: 3000 }, 9),
+    zeile({ stufe: "normal", leiter: "abc12345", z: 1000 }, 10), zeile({ stufe: "normal", leiter: "abc12345", z: 2500 }, 20)].join("\n");
+  assert.deepEqual(rundeAusAntwort(wirr, jetzt), stand("entspannt", "abc12345", 9, 3000), "Spätere Sekunde gewinnt");
+  assert.deepEqual(rundeAusAntwort(wirr.split("\n").filter((_, i) => i !== 1).join("\n"), jetzt), stand("eskalativ", "abc12345", 10, 2000), "Gleiche Sekunde: der höhere Zähler gewinnt, nicht die letzte Zeile");
+  assert.equal(rundeAusAntwort([zeile({ stufe: "eskalativ" }), zeile({ stufe: "entspannt" })].join("\n"), jetzt).stufe, "entspannt", "Ohne Zähler bleibt es bei der letzten Zeile");
+  // Der Dienst hinkt hinterher: Was das Handy schon weiß, wird nicht von Älterem überschrieben
+  const eigen = stand("eskalativ", "abc12345", 5, 9000);
+  assert.equal(neuereRunde(eigen, keine), eigen, "Leere Antwort löscht die Runde nicht");
+  assert.equal(neuereRunde(eigen, stand("normal", "abc12345", 6, 9999)), eigen, "Ältere Nachricht überschreibt die eigene");
+  assert.equal(neuereRunde(eigen, stand("normal", "abc12345", 5, 8000)), eigen, "Gleiche Sekunde, kleinerer Zähler");
+  const fremd = stand("normal", "", 4);
+  assert.equal(neuereRunde(eigen, fremd), fremd, "Neuere Nachricht gewinnt");
+  assert.deepEqual(neuereRunde(eigen, { ...eigen }), eigen, "Dieselbe Nachricht");
+  assert.equal(neuereRunde(keine, keine), keine);
   // Aus dem Speicher des Handys: abgelaufen oder kaputt zählt als keine Runde, die Laufzeit lässt sich nicht verlängern
   for (const kaputt of [null, undefined, "x", 7, [], {}, { stufe: "eskalativ" }, { stufe: "eskalativ", bis: jetzt - 1 }, { stufe: "eskalativ", bis: "bald" }])
     assert.deepEqual(gueltigeRunde(kaputt, jetzt), keine, `Runde ${JSON.stringify(kaputt)}`);
-  assert.deepEqual(gueltigeRunde({ stufe: "toString", leiter: 5, bis: jetzt + 1000 }, jetzt), { stufe: "normal", leiter: "", bis: jetzt + 1000 });
+  assert.deepEqual(gueltigeRunde({ stufe: "toString", leiter: 5, bis: jetzt + 1000, zeit: "x", z: null }, jetzt), { stufe: "normal", leiter: "", bis: jetzt + 1000, zeit: 0, z: 0 });
   assert.equal(gueltigeRunde({ stufe: "eskalativ", leiter: "abc12345", bis: jetzt * 2 }, jetzt).bis, jetzt + RUNDEN_DAUER);
 }
 

@@ -74,7 +74,8 @@ async function holeRunde() {
   try {
     const antwort = await fetch(RUNDE + "/json?poll=1&since=all", { cache: "no-store", signal: AbortSignal.timeout?.(4000) });
     if (!antwort.ok) return; // Dienst gestört: es bleibt beim bekannten Stand
-    merke("bierpong-runde", runde = rundeAusAntwort(await antwort.text(), Date.now())); // keine Nachricht mehr da: Runde vorbei
+    // Hat der Dienst nichts Neueres (er hinkt manchmal Sekunden hinterher), bleibt der bekannte Stand, bis er abläuft.
+    merke("bierpong-runde", runde = gueltigeRunde(neuereRunde(runde, rundeAusAntwort(await antwort.text(), Date.now())), Date.now()));
   } catch {} // kein Netz: es bleibt beim bekannten Stand
 }
 
@@ -472,10 +473,13 @@ function spielleiterStarten() {
     malen();
     $("l-status").textContent = "";
     try {
-      const antwort = await fetch(RUNDE, { method: "POST", body: JSON.stringify({ stufe, leiter }) });
+      const z = Date.now();
+      const antwort = await fetch(RUNDE, { method: "POST", body: JSON.stringify({ stufe, leiter, z }) });
       if (!antwort.ok) throw antwort.status;
-      merke("bierpong-runde", runde = gueltigeRunde({ stufe, leiter, bis: Date.now() + RUNDEN_DAUER }, Date.now())); // gilt sofort, auch wenn das Nachlesen hakt
-      await holeRunde();
+      const { time } = await antwort.json().catch(() => ({}));
+      const zeit = Number.isFinite(time) ? time : Math.floor(z / 1000);
+      // Gilt sofort. Nachlesen wäre falsch: Der Dienst zeigt die eigene Nachricht oft erst Sekunden später.
+      merke("bierpong-runde", runde = gueltigeRunde({ stufe, leiter, bis: zeit * 1000 + RUNDEN_DAUER, zeit, z }, Date.now()));
     } catch {
       $("l-status").textContent = "Das hat nicht geklappt, nichts geändert. Prüf die Verbindung und tipp noch einmal.";
     }
