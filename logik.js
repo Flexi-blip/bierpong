@@ -98,6 +98,89 @@ function rundeAusAntwort(text, jetzt) {
   return stand;
 }
 
+// ---------- Anmeldung, Teams und der geteilte Turnierplan ----------
+// Jede Anmeldung ist eine eigene Nachricht beim Dienst, damit zwei Handys gleichzeitig eintragen können, ohne sich zu überschreiben.
+// Der Stand ergibt sich aus allen Nachrichten der letzten zwölf Stunden. Was von dort kommt, kann jeder geschrieben haben: alles wird geprüft.
+const NAME_LAENGE = 16, SPIELER_MAX = 40;
+function gueltigerName(wert) {
+  if (typeof wert !== "string") return "";
+  // Steuerzeichen und unsichtbare Richtungszeichen raus, Leerraum zusammenfassen, nach Zeichen kürzen (nicht mitten im Emoji)
+  return [...wert.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim()].slice(0, NAME_LAENGE).join("").trim();
+}
+const eindeutig = namen => new Set(namen.map(name => name.toLowerCase())).size === namen.length;
+
+function gueltigesTurnier(wert) {
+  const name = x => typeof x === "string" && x.length >= 1 && x.length <= 80;
+  if (!wert || typeof wert !== "object" || !Array.isArray(wert.runde1) || ![1, 2, 4, 8, 16, 32].includes(wert.runde1.length)) return null;
+  if (!wert.runde1.every(paar => Array.isArray(paar) && paar.length === 2 && name(paar[0]) && (paar[1] === null || name(paar[1])))) return null;
+  const teams = wert.runde1.flat().filter(x => x !== null);
+  if (teams.length < 2 || new Set(teams).size !== teams.length) return null;
+  const tipps = wert.tipps && typeof wert.tipps === "object" ? wert.tipps : {};
+  return { runde1: wert.runde1.map(paar => [...paar]), tipps: Object.fromEntries(Object.entries(tipps).filter(([platz, sieger]) => /^\d-\d{1,2}$/.test(platz) && name(sieger))) };
+}
+
+// Eine Nachricht des Dienstes wird zu einem Ereignis oder zu null (fremd, kaputt, abgelaufen).
+function tischEreignis(nachricht, jetzt) {
+  try {
+    if (!nachricht || nachricht.event !== "message" || typeof nachricht.id !== "string" || !Number.isFinite(nachricht.time) || !(nachricht.time * 1000 + RUNDEN_DAUER > jetzt)) return null;
+    const inhalt = JSON.parse(nachricht.message), kopf = { art: inhalt.art, zeit: nachricht.time, z: Number.isFinite(inhalt.z) ? inhalt.z : 0 };
+    if (inhalt.art === "leer") return kopf;
+    if (inhalt.art === "dabei" || inhalt.art === "raus") {
+      const name = gueltigerName(inhalt.name);
+      return name ? { ...kopf, name } : null;
+    }
+    if (inhalt.art === "los" && Array.isArray(inhalt.teams) && inhalt.teams.length >= 2 && inhalt.teams.length <= SPIELER_MAX) {
+      const teams = inhalt.teams.map(team => Array.isArray(team) ? team.map(gueltigerName).filter(Boolean) : []);
+      return teams.every(team => team.length >= 1 && team.length <= 4) && teams.flat().length <= SPIELER_MAX && eindeutig(teams.flat()) ? { ...kopf, teams } : null;
+    }
+    if (inhalt.art === "turnier") {
+      const t = inhalt.t === null ? null : gueltigesTurnier(inhalt.t); // null heißt: Der Plan wurde gelöscht
+      return inhalt.t === null || t ? { ...kopf, t } : null;
+    }
+  } catch {} // kein JSON
+  return null;
+}
+
+// Wer ist dabei, und welche Teams wurden zuletzt gelost? Pro Name zählt das neueste Ereignis, „leer“ wischt alles davor weg.
+function teamsStand(nachrichten, jetzt) {
+  const ereignisse = nachrichten.map(n => tischEreignis(n, jetzt)).filter(e => e && e.art !== "turnier").sort((a, b) => a.zeit - b.zeit || a.z - b.z);
+  const dabei = new Map(); // klein geschriebener Name → Name, in der Reihenfolge der Anmeldung
+  let teams = null;
+  for (const e of ereignisse) {
+    if (e.art === "leer") { dabei.clear(); teams = null; }
+    else if (e.art === "los") teams = e.teams;
+    else if (e.art === "raus") dabei.delete(e.name.toLowerCase());
+    else if (!dabei.has(e.name.toLowerCase()) && dabei.size < SPIELER_MAX) dabei.set(e.name.toLowerCase(), e.name);
+  }
+  const imTeam = new Set((teams ?? []).flat().map(name => name.toLowerCase()));
+  // geaendert: Nach der Auslosung ist jemand dazugekommen oder gegangen
+  return { namen: [...dabei.values()], teams, geaendert: !!teams && (imTeam.size !== dabei.size || [...dabei.keys()].some(name => !imTeam.has(name))) };
+}
+
+// Der neueste geteilte Turnierplan oder null, wenn keiner auf dem Kanal liegt.
+function turnierStand(nachrichten, jetzt) {
+  let stand = null;
+  for (const n of nachrichten) {
+    const e = tischEreignis(n, jetzt);
+    if (e && e.art === "turnier" && (!stand || neuereRunde(stand, e) === e)) stand = e;
+  }
+  return stand;
+}
+
+// Geht die Zahl der Spieler nicht auf, werden die Teams so gleich wie möglich. Allein spielt niemand, solange es anders geht:
+// Bei 2er-Teams und ungerader Zahl gibt es deshalb ein 3er-Team, bei 3er-Teams notfalls 2er-Teams.
+function teamAnzahl(spieler, groesse) {
+  let anzahl = Math.max(2, Math.ceil(spieler / groesse));
+  while (anzahl > 2 && spieler / anzahl < 2) anzahl--;
+  return anzahl;
+}
+function losen(namen, groesse, zufall = Math.random) {
+  const teams = Array.from({ length: teamAnzahl(namen.length, groesse) }, () => []);
+  mischen(namen, zufall).forEach((name, i) => teams[i % teams.length].push(name));
+  return teams;
+}
+const teamName = team => team.length < 2 ? team[0] : team.slice(0, -1).join(", ") + " & " + team[team.length - 1];
+
 // Was in einem gescannten Code steht, ist fremde Eingabe: Es zählt nur das Kürzel einer bekannten Kategorie.
 function kategorieAusCode(text, kategorien) {
   try {
@@ -143,4 +226,4 @@ function abprall(b, wo, zufall = Math.random) {
   return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, teamAnzahl, losen, teamName, kategorieAusCode, abwurf, ballSchritt, landung, abprall };

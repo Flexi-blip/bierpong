@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU } = require("./karten.js");
-const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort } = require("./logik.js");
+const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, teamAnzahl, losen, teamName } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -67,6 +67,77 @@ for (const stufe of Object.keys(STUFEN))
     assert.deepEqual(gueltigeRunde(kaputt, jetzt), keine, `Runde ${JSON.stringify(kaputt)}`);
   assert.deepEqual(gueltigeRunde({ stufe: "toString", leiter: 5, bis: jetzt + 1000, zeit: "x", z: null }, jetzt), { stufe: "normal", leiter: "", bis: jetzt + 1000, zeit: 0, z: 0 });
   assert.equal(gueltigeRunde({ stufe: "eskalativ", leiter: "abc12345", bis: jetzt * 2 }, jetzt).bis, jetzt + RUNDEN_DAUER);
+}
+
+// Anmeldung und Teams: Der Stand ergibt sich aus allen Nachrichten, egal in welcher Reihenfolge der Dienst sie liefert
+{
+  const jetzt = 1_800_000_000_000, sek = jetzt / 1000;
+  let nr = 0;
+  const n = (inhalt, alter = 60) => ({ id: "n" + nr++, time: sek - alter, event: "message", topic: "t", message: typeof inhalt === "string" ? inhalt : JSON.stringify(inhalt) });
+  const dabei = (name, alter, z) => n({ art: "dabei", name, z }, alter), raus = (name, alter, z) => n({ art: "raus", name, z }, alter);
+  assert.deepEqual(teamsStand([], jetzt), { namen: [], teams: null, geaendert: false });
+  // Namen: gekürzt, aufgeräumt, nur Text
+  assert.equal(gueltigerName("  Anna   Lena \n"), "Anna Lena");
+  assert.equal(gueltigerName("x".repeat(40)).length, NAME_LAENGE);
+  assert.equal([...gueltigerName("🍺".repeat(40))].length, NAME_LAENGE, "Emoji werden nicht halbiert");
+  for (const kaputt of [undefined, null, 5, {}, [], "", "   ", "\n\t"]) assert.equal(gueltigerName(kaputt), "", `Name ${JSON.stringify(kaputt)}`);
+  // eintragen, austragen, wieder eintragen; Groß- und Kleinschreibung macht keinen neuen Spieler
+  const liste = [dabei("Anna", 50), dabei("Ben", 40), dabei("anna", 30), raus("BEN", 20), dabei("Cem", 10)];
+  assert.deepEqual(teamsStand(liste, jetzt).namen, ["Anna", "Cem"]);
+  assert.deepEqual(teamsStand([...liste, dabei("Ben", 5)], jetzt).namen, ["Anna", "Cem", "Ben"], "Wer wiederkommt, steht hinten");
+  assert.deepEqual(teamsStand([...liste].reverse(), jetzt).namen, ["Anna", "Cem"], "Die Reihenfolge der Zeilen entscheidet nichts");
+  // gleiche Sekunde: der Zähler des Absenders entscheidet
+  assert.deepEqual(teamsStand([raus("Dana", 9, 2000), dabei("Dana", 9, 1000)], jetzt).namen, []);
+  assert.deepEqual(teamsStand([raus("Dana", 9, 1000), dabei("Dana", 9, 2000)], jetzt).namen, ["Dana"]);
+  // Fremdes, Kaputtes und Abgelaufenes zählt nicht
+  const muell = [n("kein json"), n({ art: "dabei" }), n({ art: "dabei", name: 7 }), n({ art: "quatsch", name: "Eve" }), n({ stufe: "eskalativ" }), n(null), n(5),
+    { ...dabei("Eve", 10), event: "open" }, { ...dabei("Eve", 10), id: 5 }, { ...dabei("Eve", 10), time: "jetzt" }, dabei("Eve", 13 * 3600), null, "x"];
+  assert.deepEqual(teamsStand(muell, jetzt).namen, []);
+  assert.equal(teamsStand([dabei("<img src=x onerror=alert(1)>", 5)], jetzt).namen[0], "<img src=x onerr", "Namen bleiben Text und werden gekürzt");
+  assert.equal(teamsStand(Array.from({ length: 60 }, (_, i) => dabei("Gast " + i, 100 - i)), jetzt).namen.length, SPIELER_MAX, "Die Liste ist begrenzt");
+  // Auslosung: gilt für alle, merkt Änderungen danach, „leer“ wischt alles weg
+  const los = (teams, alter, z) => n({ art: "los", teams, z }, alter);
+  const gelost = [dabei("Anna", 50), dabei("Ben", 40), dabei("Cem", 30), dabei("Dana", 20), los([["Anna", "Dana"], ["Ben", "Cem"]], 10)];
+  assert.deepEqual(teamsStand(gelost, jetzt), { namen: ["Anna", "Ben", "Cem", "Dana"], teams: [["Anna", "Dana"], ["Ben", "Cem"]], geaendert: false });
+  assert.equal(teamsStand([...gelost, dabei("Eve", 5)], jetzt).geaendert, true, "Nachzügler");
+  assert.equal(teamsStand([...gelost, raus("Ben", 5)], jetzt).geaendert, true, "Abgang");
+  assert.equal(teamsStand([...gelost, raus("Ben", 5), dabei("ben", 4)], jetzt).geaendert, false);
+  assert.deepEqual(teamsStand([...gelost, los([["Anna", "Ben"], ["Cem", "Dana"]], 5)], jetzt).teams, [["Anna", "Ben"], ["Cem", "Dana"]], "Die neueste Auslosung gilt");
+  assert.deepEqual(teamsStand([...gelost, n({ art: "leer" }, 5), dabei("Finn", 2)], jetzt), { namen: ["Finn"], teams: null, geaendert: false });
+  for (const kaputt of [[["Anna"]], "x", [["Anna"], "Ben"], [["Anna"], []], [["Anna", "anna"], ["Ben"]], [["A", "B", "C", "D", "E"], ["F"]], Array.from({ length: 41 }, (_, i) => ["T" + i])])
+    assert.equal(teamsStand([los(kaputt, 5)], jetzt).teams, null, `Auslosung ${JSON.stringify(kaputt).slice(0, 60)}`);
+
+  // Teams losen: jeder genau einmal, Teams so gleich wie möglich, niemand allein, solange es anders geht
+  assert.deepEqual([2, 3, 4, 5, 6, 7, 8, 9].map(s => teamAnzahl(s, 2)), [2, 2, 2, 2, 3, 3, 4, 4]);
+  assert.deepEqual([2, 3, 4, 5, 6, 7, 8, 9, 10].map(s => teamAnzahl(s, 3)), [2, 2, 2, 2, 2, 3, 3, 3, 4]);
+  for (const groesse of [2, 3]) for (let spieler = 2; spieler <= SPIELER_MAX; spieler++) {
+    const namen = Array.from({ length: spieler }, (_, i) => "Spieler " + i), teams = losen(namen, groesse), laengen = teams.map(team => team.length);
+    assert.deepEqual(teams.flat().sort(), [...namen].sort(), "Jeder genau einmal");
+    assert.ok(Math.max(...laengen) - Math.min(...laengen) <= 1, `Ungleiche Teams bei ${spieler} Spielern`);
+    assert.ok(Math.max(...laengen) <= 3 && (spieler < 4 || Math.min(...laengen) >= 2), `Teamgrößen ${laengen} bei ${spieler} Spielern zu ${groesse}`);
+    assert.ok(tischEreignis(n({ art: "los", teams }), jetzt), "Jede eigene Auslosung muss die Prüfung bestehen");
+  }
+  assert.deepEqual(losen(["a", "b", "c", "d"], 2, () => 0), losen(["a", "b", "c", "d"], 2, () => 0), "Gleicher Zufall, gleiche Teams");
+  assert.equal(teamName(["Anna"]), "Anna");
+  assert.equal(teamName(["Anna", "Ben"]), "Anna & Ben");
+  assert.equal(teamName(["Anna", "Ben", "Cem"]), "Anna, Ben & Cem");
+
+  // Geteilter Turnierplan: Der neueste gültige gilt, auch „gelöscht“; Kaputtes kommt nicht durch
+  const plan = neuesTurnier(["Anna & Ben", "Cem & Dana", "Eve & Finn"]);
+  const turnier = (t, alter, z) => n({ art: "turnier", t, z }, alter);
+  assert.equal(turnierStand([], jetzt), null);
+  assert.deepEqual(turnierStand([turnier(plan, 30, 1)], jetzt), { art: "turnier", zeit: sek - 30, z: 1, t: plan });
+  const weiter = setzeSieger(plan, 0, 1, "Cem & Dana");
+  assert.deepEqual(turnierStand([turnier(weiter, 10, 5), turnier(plan, 30, 9), dabei("Anna", 1)], jetzt).t, weiter, "Der neueste Plan gilt, nicht die letzte Zeile");
+  assert.deepEqual(turnierStand([turnier(weiter, 10, 5), turnier(plan, 10, 4)], jetzt).t, weiter, "Gleiche Sekunde: der höhere Zähler");
+  assert.equal(turnierStand([turnier(plan, 30), turnier(null, 10)], jetzt).t, null, "Gelöscht gilt für alle");
+  assert.equal(turnierStand([turnier(plan, 13 * 3600)], jetzt), null);
+  assert.deepEqual(gueltigesTurnier(JSON.parse(JSON.stringify(weiter))), weiter);
+  assert.deepEqual(gueltigesTurnier({ ...plan, tipps: { "0-1": "Cem & Dana", "__proto__": "x", "9-999": "y", "0-0": 7 } }).tipps, { "0-1": "Cem & Dana" });
+  for (const kaputt of [undefined, "x", {}, { runde1: [] }, { runde1: [["a", "b"], ["c", "d"], ["e", null]] }, { runde1: [["a", "a"]] }, { runde1: [[null, "a"]] }, { runde1: [["a"]] },
+    { runde1: [["a", 5]] }, { runde1: [["a", "x".repeat(81)]] }, { runde1: [["a", null]] }])
+    assert.equal(gueltigesTurnier(kaputt), null, `Turnier ${JSON.stringify(kaputt)?.slice(0, 50)}`);
+  for (let teams = 2; teams <= 32; teams++) assert.ok(gueltigesTurnier(neuesTurnier(Array.from({ length: teams }, (_, i) => "Team " + i))), `Eigenes Turnier mit ${teams} Teams`);
 }
 
 // Gescannter Code: Nur das Kürzel einer bekannten Kategorie zählt, alles andere wird abgelehnt

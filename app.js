@@ -15,6 +15,11 @@ try { localStorage.removeItem("bierpong-admin"); } catch {}
 const zeige = id => document.querySelectorAll("main").forEach(m => m.hidden = m.id !== id);
 const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const brummen = ms => { try { navigator.vibrate?.(ms); } catch {} };
+// Umbauen mit sichtbarem Übergang: Was vorher und nachher denselben Namen trägt, wandert an seinen neuen Platz.
+const sanft = aendern => {
+  if (!document.startViewTransition || ruhig) return aendern();
+  document.startViewTransition(aendern).ready.catch(() => {}); // lässt der Browser den Übergang aus, ist die Seite trotzdem aktuell
+};
 
 // ---------- Ton: ein kurzes „Pock“ wie von einem Tischtennisball ----------
 let ton; // entsteht erst bei der ersten Berührung des Balls, vorher erlaubt der Browser keinen Ton
@@ -143,12 +148,51 @@ async function scannerOeffnen() {
   }
 }
 
+// ---------- Der Tisch: Anmeldungen, Teams und Turnierplan für alle Handys ----------
+// Sie liegen als Nachrichten auf einem eigenen Kanal desselben Dienstes wie die Runde. Jeder kann dort schreiben: logik.js prüft alles.
+const TISCH = "https://ntfy.sh/bierpong-tisch-81f9eed459";
+async function tischSenden(inhalt) {
+  const body = JSON.stringify(inhalt);
+  if (new Blob([body]).size > 4000) throw new Error("zu lang"); // Längeres nimmt der Dienst nicht als Text an
+  const antwort = await fetch(TISCH, { method: "POST", body, signal: AbortSignal.timeout?.(8000) });
+  if (!antwort.ok) throw new Error(antwort.status);
+  const nachricht = await antwort.json().catch(() => null);
+  return nachricht && typeof nachricht.id === "string" ? nachricht : { id: "eigen" + inhalt.z, time: Math.floor(inhalt.z / 1000), event: "message", message: body };
+}
+// Ruft aufnehmen(nachrichten) mit allem auf, was auf dem Kanal liegt und neu dazukommt. Gibt die Funktion zum Nachlesen zurück.
+function tischHoeren(aufnehmen) {
+  const lesen = async () => {
+    try {
+      const antwort = await fetch(TISCH + "/json?poll=1&since=all", { cache: "no-store", signal: AbortSignal.timeout?.(6000) });
+      if (antwort.ok) aufnehmen((await antwort.text()).split("\n").map(zeile => { try { return JSON.parse(zeile); } catch { return null; } }).filter(Boolean));
+    } catch {} // kein Netz: es bleibt beim bekannten Stand
+  };
+  // Eine stehende Verbindung statt ständigem Nachfragen: Der Dienst erlaubt pro Anschluss nur wenige Anfragen in der Minute.
+  let quelle, puffer = [], uhr;
+  const verbinden = () => {
+    if (!window.EventSource || (quelle && quelle.readyState !== EventSource.CLOSED)) return;
+    quelle = new EventSource(TISCH + "/sse?since=all");
+    quelle.onmessage = e => {
+      try { puffer.push(JSON.parse(e.data)); } catch { return; }
+      uhr ??= setTimeout(() => { uhr = undefined; aufnehmen(puffer.splice(0)); }, 50); // beim Verbinden kommt alles Bisherige auf einmal: gesammelt weitergeben
+    };
+    // Kurze Aussetzer überbrückt der Browser selbst. Lehnt der Dienst ab, gibt er auf: dann in Ruhe noch einmal versuchen.
+    quelle.onerror = () => quelle.readyState === EventSource.CLOSED && setTimeout(verbinden, 15000);
+  };
+  verbinden();
+  if (!quelle) lesen();
+  setTimeout(lesen, 6000); // Frisches zeigt der Dienst neuen Verbindungen erst Sekunden später (gemessen): einmal nachlesen schließt die Lücke
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { verbinden(); lesen(); } });
+  return lesen;
+}
+
 // ---------- Welche Seite? ----------
 const frage = new URLSearchParams(location.search);
 const k = frage.get("k"), seite = frage.get("p");
 // Der Wert aus der Adresse zählt nur, wenn es die Kategorie wirklich gibt.
 if (k && Object.hasOwn(KATEGORIEN, k) && KATEGORIEN[k].karten.length) karteStarten(k);
 else if (seite === "turnier") turnierStarten();
+else if (seite === "teams") teamsStarten();
 else if (seite === "david") davidStarten();
 else if (seite === "spielleiter") spielleiterStarten();
 else startStarten();
@@ -364,14 +408,25 @@ function karteStarten(k) {
 
 // ---------- Turnierplan ----------
 function turnierStarten() {
-  const KEY = "bierpong-turnier";
+  const KEY = "bierpong-turnier", STEMPEL = "bierpong-turnier-stand";
   let t = lies(KEY), gefeiert = null, bereit = false;
+  // Der Plan gilt für alle Handys: Jede Änderung geht als ganzer Plan auf den Kanal, und überall zählt der neueste.
+  // Der Stempel (Zeit des Dienstes, Zähler dieses Handys) sagt, wie neu der Plan hier ist.
+  const alt = lies(STEMPEL), eigene = new Set();
+  let stempel = { zeit: Number.isFinite(alt?.zeit) ? alt.zeit : 0, z: Number.isFinite(alt?.z) ? alt.z : 0 };
+  async function teilen() {
+    const z = Date.now();
+    eigene.add(z);
+    merke(STEMPEL, stempel = { zeit: Math.floor(z / 1000), z });
+    $("t-status").textContent = "";
+    try {
+      const { time } = await tischSenden({ art: "turnier", t, z });
+      if (stempel.z === z && Number.isFinite(time)) merke(STEMPEL, stempel = { zeit: time, z });
+    } catch {
+      if (stempel.z === z) $("t-status").textContent = "Keine Verbindung: Diese Änderung steht gerade nur auf diesem Handy.";
+    }
+  }
   const rundenName = (r, runden) => ["Finale", "Halbfinale", "Viertelfinale"][runden - 1 - r] ?? "Runde " + (r + 1);
-  const sanft = aendern => {
-    if (!document.startViewTransition || ruhig) return aendern();
-    document.startViewTransition(aendern).ready.catch(() => {}); // lässt der Browser den Übergang aus, ist der Plan trotzdem aktuell
-  };
-
   function baumBauen() {
     const runden = rundenAnzahl(t);
     if (!Number.isInteger(runden) || runden < 1) throw new Error("Speicherstand ungültig");
@@ -386,7 +441,11 @@ function turnierStarten() {
           const platz = `${r}-${m}-${i}`;
           const btn = el("button", { type: "button", class: "team", "data-platz": platz, "aria-pressed": name !== null && name === gewinner }, name ?? "noch offen");
           btn.disabled = a === null || b === null;
-          btn.onclick = () => { t = setzeSieger(t, r, m, name); merke(KEY, t); sanft(() => malen(`[data-platz="${platz}"]`)); };
+          btn.onclick = () => {
+            const neu = setzeSieger(t, r, m, name);
+            if (neu !== t) { t = neu; merke(KEY, t); teilen(); }
+            sanft(() => malen(`[data-platz="${platz}"]`));
+          };
           if (name !== null) vorderster.set(name, btn);
           return btn;
         };
@@ -419,20 +478,40 @@ function turnierStarten() {
     const namen = $("t-teams").value.split("\n").map(name => name.trim()).filter(Boolean);
     const doppelt = namen.find((name, i) => namen.indexOf(name) !== i);
     const fehler = namen.length < 2 ? "Trag mindestens zwei Teams ein, eins pro Zeile."
-      : doppelt ? `„${doppelt}“ steht zweimal in der Liste. Gib jedem Team einen eigenen Namen.` : "";
+      : doppelt ? `„${doppelt}“ steht zweimal in der Liste. Gib jedem Team einen eigenen Namen.`
+      : !gueltigesTurnier(neuesTurnier(namen)) ? "So geht es nicht: höchstens 64 Teams und 80 Zeichen pro Name." : "";
     $("t-fehler").textContent = fehler;
     if (fehler) return;
     t = neuesTurnier(mischen(namen));
     merke(KEY, t);
+    teilen();
     malen(".team:not(:disabled)");
   };
   $("t-neu").onclick = () => {
-    if (!confirm("Den aktuellen Turnierplan löschen?")) return;
+    if (!confirm("Den aktuellen Turnierplan löschen? Das gilt für alle Handys.")) return;
     t = null;
     merke(KEY, null);
+    teilen();
     malen();
     $("t-teams").focus();
   };
+
+  // Von „Teams auslosen“ übergeben: aus den gelosten Teams sofort einen Plan machen
+  try {
+    const uebergabe = JSON.parse(sessionStorage.getItem("bierpong-turnier-neu"));
+    sessionStorage.removeItem("bierpong-turnier-neu");
+    const neu = Array.isArray(uebergabe) && gueltigesTurnier(neuesTurnier(mischen(uebergabe)));
+    if (neu) { t = neu; merke(KEY, t); teilen(); }
+  } catch {}
+  // Was andere Handys ändern, kommt über den Kanal: neuer als der Stand hier, dann gilt es
+  tischHoeren(nachrichten => {
+    const neu = turnierStand(nachrichten, Date.now());
+    if (!neu || eigene.has(neu.z) || (neu.zeit === stempel.zeit && neu.z === stempel.z) || neuereRunde(stempel, neu) !== neu) return;
+    t = neu.t;
+    merke(KEY, t);
+    merke(STEMPEL, stempel = { zeit: neu.zeit, z: neu.z });
+    sanft(() => malen());
+  });
 
   // Der Plan liegt oft offen auf dem Tisch: Bildschirm anlassen, solange die Seite sichtbar ist.
   const wachBleiben = () => navigator.wakeLock?.request("screen").catch(() => {});
@@ -443,6 +522,117 @@ function turnierStarten() {
   malen();
   bereit = true;
   zeige("turnier");
+}
+
+// ---------- Teams auslosen: Alle tragen sich ein, ein Handy lost für alle ----------
+function teamsStarten() {
+  const KEY = "bierpong-teams", start = Date.now();
+  const bekannt = new Map(); // alles, was dieses Handy vom Kanal kennt, nach Nachrichtennummer
+  let stand = teamsStand([], 0), groesse = 2, beschaeftigt = false;
+  const merken = nachricht => nachricht && typeof nachricht.id === "string" && !bekannt.has(nachricht.id) && tischEreignis(nachricht, Date.now()) && !!bekannt.set(nachricht.id, nachricht);
+  function aufnehmen(nachrichten) {
+    if (!nachrichten.map(merken).some(Boolean)) return;
+    // Für den nächsten Aufruf und für ohne Netz. Turnierpläne sind groß und gehören nicht hierher.
+    merke(KEY, [...bekannt.values()].filter(n => tischEreignis(n, Date.now())?.art !== "turnier").slice(-400));
+    malen();
+  }
+
+  const groessen = [2, 3].map(g => {
+    const knopf = el("button", { type: "button", class: "team" }, g + "er");
+    knopf.onclick = () => { groesse = g; malen(); };
+    return knopf;
+  });
+  $("m-groesse").append(...groessen);
+
+  function chip(name) {
+    const raus = el("button", { type: "button", "aria-label": name + " austragen" }, "×");
+    raus.disabled = beschaeftigt;
+    raus.onclick = async () => {
+      if (confirm(`${name} aus der Liste nehmen?`) && await senden({ art: "raus", name })) $("m-titel").focus({ preventScroll: true });
+    };
+    const li = el("li", {}, name, raus);
+    // Gleicher Name in der Liste und im Team: Beim Auslosen wandert jeder sichtbar in sein Team.
+    li.style.viewTransitionName = "spieler-" + [...name.toLowerCase()].map(zeichen => zeichen.codePointAt(0).toString(36)).join("-");
+    return li;
+  }
+  function malen() {
+    const vorher = JSON.stringify(stand.teams);
+    stand = teamsStand([...bekannt.values()], Date.now());
+    const zeichnen = () => {
+      const { namen, teams, geaendert } = stand, imTeam = new Set((teams ?? []).flat().map(name => name.toLowerCase()));
+      const rest = namen.filter(name => !imTeam.has(name.toLowerCase()));
+      $("m-titel").textContent = teams ? "Teams" : !namen.length ? "Noch niemand dabei" : namen.length === 1 ? "1 ist dabei" : namen.length + " sind dabei";
+      $("m-teams").replaceChildren(...(teams ?? []).map((team, i) => el("section", { class: "mannschaft" }, el("h3", {}, "Team " + (i + 1)), el("ul", { class: "spieler" }, ...team.map(chip)))));
+      $("m-rest-titel").hidden = !teams || !rest.length;
+      $("m-liste").replaceChildren(...rest.map(chip));
+      groessen.forEach((knopf, i) => knopf.setAttribute("aria-pressed", i + 2 === groesse));
+      $("m-hinweis").textContent = teams && geaendert ? "Seit der Auslosung hat sich die Liste geändert. Lose neu aus, damit die Teams wieder stimmen."
+        : namen.length < 2 ? "Zum Auslosen braucht es mindestens zwei Namen."
+        : teams ? "" : `${namen.length} Namen ergeben ${teamAnzahl(namen.length, groesse)} Teams.`;
+      $("m-los").textContent = teams ? "Neu auslosen" : "Teams auslosen";
+      $("m-los").className = teams ? "knopf leise" : "knopf"; // nach der Auslosung ist das Turnier der nächste Schritt
+      $("m-los").disabled = namen.length < 2 || beschaeftigt;
+      $("m-turnier").hidden = !teams;
+      $("m-turnier").disabled = beschaeftigt;
+      $("m-leeren").hidden = !namen.length && !teams;
+      $("m-leeren").disabled = beschaeftigt;
+    };
+    // Nur die Auslosung bekommt den Übergang, und nicht schon beim Laden der Seite
+    if (JSON.stringify(stand.teams) !== vorher && Date.now() - start > 1500) sanft(zeichnen); else zeichnen();
+  }
+  async function senden(inhalt, meldung = "m-status") {
+    if (beschaeftigt) return false;
+    beschaeftigt = true;
+    malen();
+    $("m-status").textContent = $("m-fehler").textContent = "";
+    let geschafft = true;
+    try {
+      aufnehmen([await tischSenden({ ...inhalt, z: Date.now() })]); // gilt hier sofort, die anderen Handys bekommen es über den Kanal
+    } catch {
+      geschafft = false;
+      $(meldung).textContent = "Das hat nicht geklappt, nichts geändert. Prüf die Verbindung und versuch es noch einmal.";
+    }
+    beschaeftigt = false;
+    malen();
+    return geschafft;
+  }
+
+  $("m-form").onsubmit = async e => {
+    e.preventDefault();
+    const name = gueltigerName($("m-name").value);
+    const fehler = !name ? "Trag einen Namen ein."
+      : stand.namen.some(n => n.toLowerCase() === name.toLowerCase()) ? `„${name}“ steht schon auf der Liste. Nimm einen anderen Namen.`
+      : stand.namen.length >= SPIELER_MAX ? `Die Liste ist voll: Mehr als ${SPIELER_MAX} Namen gehen nicht.` : "";
+    $("m-fehler").textContent = fehler;
+    if (!fehler && await senden({ art: "dabei", name }, "m-fehler")) $("m-name").value = "";
+  };
+  $("m-los").onclick = async () => {
+    if (stand.teams && !confirm("Neu auslosen? Die jetzigen Teams gelten dann nicht mehr.")) return;
+    $("m-los").disabled = true;
+    await lesen(); // erst nachsehen, ob sich gerade noch jemand eingetragen hat
+    if (stand.namen.length < 2 || !await senden({ art: "los", teams: losen(stand.namen, groesse) })) return malen();
+    $("m-titel").focus({ preventScroll: true });
+    $("m-titel").scrollIntoView({ block: "start", behavior: ruhig ? "auto" : "smooth" });
+  };
+  $("m-turnier").onclick = () => {
+    if (!stand.teams) return;
+    const laeuft = lies("bierpong-turnier") || turnierStand([...bekannt.values()], Date.now())?.t;
+    if (laeuft && !confirm("Es gibt schon einen Turnierplan. Durch einen neuen ersetzen? Das gilt für alle Handys.")) return;
+    try {
+      sessionStorage.setItem("bierpong-turnier-neu", JSON.stringify(stand.teams.map(teamName))); // die Turnierseite macht daraus den Plan
+      location.href = "?p=turnier";
+    } catch {
+      $("m-status").textContent = "Das geht in diesem Browserfenster nicht. Trag die Teams im Turnierplan von Hand ein.";
+    }
+  };
+  $("m-leeren").onclick = () => confirm("Alle Namen und Teams löschen? Das gilt für alle Handys.") && senden({ art: "leer" });
+
+  const gespeichert = lies(KEY);
+  if (Array.isArray(gespeichert)) gespeichert.forEach(merken);
+  document.title = "Teams auslosen – Davids Bierpong";
+  zeige("teams");
+  malen();
+  const lesen = tischHoeren(aufnehmen);
 }
 
 // ---------- Spielleiter: stellt den Härtegrad der Runde für alle um ----------

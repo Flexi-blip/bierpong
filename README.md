@@ -8,11 +8,11 @@ Spielen: https://flexi-blip.github.io/bierpong/
 
 | Datei | Inhalt |
 |---|---|
-| `index.html` | Die Ansichten: Regeln mit Wurffeld, Karte, Turnierplan, Widmung, Spielleiter-Seite, Scanner |
+| `index.html` | Die Ansichten: Regeln mit Wurffeld, Karte, Teams auslosen, Turnierplan, Widmung, Spielleiter-Seite, Scanner |
 | `karten.js` | Alle Kartentexte und der Becheraufbau |
 | `stil.css` | Das ganze Aussehen |
-| `app.js` | Oberfläche: Ballwurf, Kartenziehen, Scanner, Härtegrad, Turnierplan, Töne |
-| `logik.js`, `test.js` | Rechenregeln (Kartenstapel, Härtegrad, Turnierbaum, Ballflug) und ihr Selbsttest |
+| `app.js` | Oberfläche: Ballwurf, Kartenziehen, Scanner, Härtegrad, Teams auslosen, Turnierplan, Töne |
+| `logik.js`, `test.js` | Rechenregeln (Kartenstapel, Härtegrad, Anmeldung und Teams, Turnierbaum, Ballflug) und ihr Selbsttest |
 | `druck.html` | Sticker für Etikettenbögen: Becher, Regeln, Spielleiter und Geschenkkarte |
 | `qr/`, `qr-erzeugen.swift` | Die sieben QR-Codes und das Skript, das sie erzeugt (nur auf dem Mac) |
 | `fremd/` | Die Bibliothek jsQR mit ihrer Lizenz. Sie liest QR-Codes auf Handys ohne eingebauten Leser, etwa iPhones |
@@ -44,6 +44,21 @@ Wer zuerst auf „Spielleiter werden“ tippt, ist Spielleiter der Runde und ste
 Das ist mit Absicht keine Sicherung, sondern eine Spielregel: Es gibt keinen Schlüssel und kein Passwort, jeder am Tisch könnte übernehmen.
 
 Der Stand der Runde liegt beim kostenlosen Nachrichtendienst ntfy.sh unter der Adresse `RUNDE` in `app.js`. Dort stehen nur die Stufe und eine zufällige Kennung des Spielleiter-Handys. Jede Karte liest den Stand beim Öffnen. Ist der Dienst nicht erreichbar, gilt der zuletzt bekannte Stand, und gibt es ihn einmal nicht mehr, bleibt alles auf normal.
+
+## Teams auslosen und Turnierplan
+
+Das Spiel geht mit einem Handy für alle, einem pro Team oder jeder mit seinem. Alle Handys zeigen denselben Stand.
+
+Auf der Seite „Teams auslosen“ (`?p=teams`) trägt jeder einen Namen ein, auch mehrere vom selben Handy. Die Liste füllt sich auf allen Handys von selbst. Ein Handy wählt 2er- oder 3er-Teams und lost aus, das Ergebnis steht sofort bei allen. Geht die Zahl nicht auf, werden die Teams so gleich wie möglich: Bei 2er-Teams und ungerader Zahl gibt es ein 3er-Team, allein spielt niemand. Wer sich nach der Auslosung einträgt, steht unter „Noch ohne Team“, bis neu gelost wird.
+
+„Turnier mit diesen Teams starten“ macht aus den Teams den K.-o.-Plan. Das ist freiwillig: Im Turnierplan (`?p=turnier`) lassen sich Teams auch von Hand eintragen. Der Plan steht auf jedem Handy, das die Seite öffnet, und jedes Handy kann Sieger antippen. Tippen zwei Handys fast gleichzeitig, zeigen danach alle denselben Plan, aber einer der beiden Tipps kann fehlen und muss noch einmal getippt werden.
+
+Anmeldungen, Auslosungen und der Turnierplan liegen wie die Runde bei ntfy.sh, auf einem eigenen Kanal (`TISCH` in `app.js`), und verfallen dort nach zwölf Stunden. Dazu gehört:
+
+- Die Namen sind für jeden lesbar, der die Adresse des Kanals kennt, und sie steht im öffentlichen Code. Ein Vor- oder Spitzname reicht.
+- Jeder am Tisch kann Namen austragen, neu auslosen oder den Plan löschen. Das ist wie beim Spielleiter eine Spielregel, keine Sicherung.
+- Der Dienst erlaubt pro Internetanschluss 60 Anfragen auf einmal und danach eine alle fünf Sekunden, dazu 250 Nachrichten am Tag. Hängen alle im selben WLAN, zählen sie als ein Anschluss. Die Seiten halten deshalb eine stehende Verbindung, statt ständig nachzufragen.
+- Ohne Netz zeigt die Seite den zuletzt bekannten Stand. Eintragen und Auslosen brauchen Netz. Ein Turnier mit von Hand eingetragenen Teams geht auch ohne, es steht dann nur auf diesem Handy.
 
 ## Sticker drucken
 
