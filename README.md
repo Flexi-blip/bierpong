@@ -52,7 +52,7 @@ Grenzen:
 
 ## Offline und Aktualisierungen
 
-Beim ersten Aufruf speichert das Handy die ganze Seite. Danach läuft das Spiel auch ohne Empfang, und über „Zum Home-Bildschirm“ lässt es sich wie eine App ablegen. Mit Empfang holt es jede Datei frisch, Änderungen an der Seite sind also sofort zu sehen. Antwortet das Netz nicht innerhalb von anderthalb Sekunden, springt der gespeicherte Stand ein. Neue Dateien müssen in die Liste in `sw.js` eingetragen werden, sonst fehlen sie offline. `node test.js` meldet das.
+Beim ersten Aufruf speichert das Handy die ganze Seite. Danach läuft das Spiel auch ohne Empfang, und über „Zum Home-Bildschirm“ lässt es sich wie eine App ablegen. Kommt jemand von außen auf die Seite (Sticker, Lesezeichen, Neuladen), holt das Handy mit Empfang jede Datei frisch, Änderungen sind dann sofort zu sehen. Seitenwechsel innerhalb der Seite (Leiste, Scanner, Becher antippen) kommen ohne Warten aus dem Speicher und zeigen den frischen Stand ab dem nächsten Wechsel. Antwortet das Netz nicht innerhalb von anderthalb Sekunden, springt der gespeicherte Stand ein. Neue Dateien müssen in die Liste in `sw.js` eingetragen werden, sonst fehlen sie offline. `node test.js` meldet das.
 
 ## Scannen und Überspringen
 

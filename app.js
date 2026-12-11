@@ -227,9 +227,29 @@ addEventListener("resize", alleEinpassen);
 // Offline spielbar: der Service Worker hält alle Dateien auf dem Handy vor.
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
+// ---------- Leiste: auf jeder Seite dieselbe ----------
+$("scan").onclick = scannerOeffnen;
+{
+  const reiter = ["teams", "turnier", "wetten"].includes(seite) ? "?p=" + seite : seite === "spielleiter" || seite === "david" ? null : "./";
+  document.querySelector(`.leiste a[href="${reiter}"]`)?.setAttribute("aria-current", "page");
+}
+
+// ---------- Als App auf den Home-Bildschirm ----------
+{
+  const knopf = $("installieren");
+  let angebot; // Android und Chrome melden, wenn die Seite installierbar ist
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); angebot = e; knopf.hidden = false; });
+  addEventListener("appinstalled", () => knopf.hidden = true);
+  // iPhones haben dafür keinen Dialog, nur den Weg über „Teilen“.
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone) knopf.hidden = false;
+  knopf.onclick = () => {
+    if (!angebot) return $("installieren-tipp").textContent = "In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.";
+    angebot.prompt(); angebot = null; knopf.hidden = true;
+  };
+}
+
 // ---------- Startseite ----------
 function startStarten() {
-  $("s-scan").onclick = scannerOeffnen;
   const proSeite = k => AUFBAU.join("").split(k).length - 1;
   $("rack").append(...AUFBAU.map(reihe => el("div", { class: "reihe" }, ...[...reihe].map(k =>
     el("a", { class: "becher " + k, href: "?k=" + k, "data-k": k, "aria-label": KATEGORIEN[k].name + ": Karte ziehen" },
@@ -414,7 +434,6 @@ function karteStarten(k) {
       document.documentElement.classList.remove("zieht");
     });
   };
-  $("k-scan").onclick = scannerOeffnen;
   $("k-neu").onclick = () => wechseln(`Übersprungen. Trink ${preis()}.`);
   zeige("karte"); // erst zeigen, dann einpassen: versteckt lässt sich nichts messen
   neueKarte();

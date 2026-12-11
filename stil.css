@@ -22,6 +22,8 @@
   --kopf: "Anybody", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
   --linie: 3px solid var(--weiss);
   --becher: clamp(3.5rem, 19vw, 4.5rem);
+  --leiste: 3.75rem;      /* Höhe der Leiste am unteren Rand */
+  --unten: calc(var(--leiste) + 2.25rem + env(safe-area-inset-bottom)); /* so viel hält jede Seite unten frei */
 }
 /* Kategoriefarben: --farbe ist die Fläche, --auf die Schrift darauf */
 .s { --farbe: #f5b800; --auf: var(--tinte); }
@@ -31,10 +33,14 @@
 
 *, ::before, ::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Wie eine App: kein Nachfedern und Neuladen beim Ziehen, kein Zoom beim Doppeltippen, kein Aufblitzen beim Antippen. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 body {
   margin: 0;
-  padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) var(--unten) max(.75rem, env(safe-area-inset-left));
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   min-height: 100dvh;
   overflow-x: clip; /* der Ball darf über den Rand fliegen, ohne dass die Seite quer scrollt */
   background: var(--boden);
@@ -82,12 +88,62 @@ p:last-child { margin-bottom: 0; }
 .knopf.leise { background: none; color: inherit; box-shadow: inset 0 0 0 3px currentColor; }
 .knopf.dunkel { background: var(--tinte); color: var(--weiss); }
 .knopf + .knopf { margin-top: .75rem; }
+input, textarea, select { -webkit-user-select: text; user-select: text; }
+#installieren-tipp:empty { display: none; }
+#installieren-tipp { margin-top: .75rem; text-align: center; }
+
+/* ---------- Leiste: bleibt bei jedem Seitenwechsel stehen. Der Scan-Knopf ist der Ball im Becher. ---------- */
+.leiste {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
+  padding: 0 max(.25rem, env(safe-area-inset-right), 50% - 16rem) env(safe-area-inset-bottom) max(.25rem, env(safe-area-inset-left), 50% - 16rem);
+  border-top: var(--linie);
+  background: var(--boden);
+  color: var(--weiss);
+  view-transition-name: leiste;
+}
+.leiste a {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .2rem;
+  height: var(--leiste);
+  color: rgb(255 255 255 / .72);
+  font: 700 .75rem/1 var(--kopf);
+  font-stretch: 100%;
+  text-decoration: none;
+}
+.leiste a[aria-current] { color: var(--ball); }
+.leiste a:active { scale: .94; }
+.leiste svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.leiste .punkt { fill: currentColor; stroke: none; }
+.leiste button {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 4.25rem;
+  aspect-ratio: 1;
+  margin: -1.1rem 0 .5rem; /* ragt über die Kante der Leiste */
+  padding: 0;
+  border: var(--linie);
+  border-radius: 50%;
+  background: var(--ball);
+  color: var(--tinte);
+  box-shadow: 0 0 0 .35rem var(--boden);
+  cursor: pointer;
+  transition: scale .12s;
+}
+.leiste button:active { scale: .93; }
+.leiste button svg { width: 2rem; height: 2rem; stroke-width: 2.2; }
 
 /* ---------- Startseite: das Wurffeld ---------- */
 .kopf { padding-bottom: .5rem; container-type: inline-size; }
 .kopf h1 { font-size: 16.5cqi; }
 .kopf + .wurf { border-top: 0; padding-top: 0; }
-.kopf .knopf { margin-bottom: 1rem; }
 .feld {
   position: relative;
   height: calc(var(--becher) * 3.75 + 14rem);
@@ -175,7 +231,7 @@ body:is(.s, .t, .c, .k) {
   color: var(--auf);
 }
 /* minmax(0, …): Die Karte bleibt so breit wie der Bildschirm, auch wenn ein Titel breiter sein möchte */
-#karte { min-height: calc(100dvh - 1.5rem); display: grid; grid-template: 1fr auto / minmax(0, 1fr); gap: 1.75rem; padding: .5rem .5rem 0; }
+#karte { min-height: calc(100dvh - max(.75rem, env(safe-area-inset-top)) - var(--unten)); display: grid; grid-template: 1fr auto / minmax(0, 1fr); gap: 1.75rem; padding: .5rem .5rem 0; }
 .stapel { position: relative; align-self: center; margin: 1rem .25rem; }
 .stapel i { /* die nächsten Karten im Stapel, mit Rückseite */
   position: absolute;
@@ -220,7 +276,6 @@ body.k .karte {
 }
 body.k .karte.neu { animation: austeilen .4s cubic-bezier(.2, .9, .3, 1.15) both, folie 5s linear infinite; }
 @keyframes folie { to { --winkel: 360deg; } }
-.textlink { display: block; margin-top: 1rem; padding: .5rem; color: inherit; font-weight: 600; text-align: center; }
 
 /* Karte ziehen: die alte fliegt weg, die neue kommt vom Stapel */
 .karte.neu { animation: austeilen .4s cubic-bezier(.2, .9, .3, 1.15) both; } /* ohne View Transitions */

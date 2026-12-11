@@ -9,8 +9,39 @@
   "background_color": "#081d17",
   "theme_color": "#081d17",
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "orientation": "portrait",
+  "shortcuts": [
+    {
+      "name": "Teams auslosen",
+      "short_name": "Teams",
+      "url": "./?p=teams"
+    },
+    {
+      "name": "Turnierplan",
+      "short_name": "Turnier",
+      "url": "./?p=turnier"
+    },
+    {
+      "name": "Wettbüro",
+      "short_name": "Wetten",
+      "url": "./?p=wetten"
+    }
   ]
 }
