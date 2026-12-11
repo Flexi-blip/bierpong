@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU, TEAMNAMEN } = require("./karten.js");
-const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
+const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -333,6 +333,17 @@ for (const stufe of Object.keys(STUFEN))
   const neuerPlan = [...entschieden, turnier({ ...neuesTurnier(["A", "B", "C", "D"]), id: "plan2" }, 10, 3)];
   assert.deepEqual(wettStand(neuerPlan, jetzt).leute.map(l => l.sieg), [6, 0], "Ein neues Turnier nimmt gewonnene Punkte nicht weg");
   assert.deepEqual(wettStand([...neuerPlan, turnier(null, 5, 4)], jetzt).leute.map(l => l.sieg), [6, 0], "Ein gelöschter Plan auch nicht");
+  // Der Spielleiter setzt die Wetten zurück: Was davor gesetzt und gemeldet wurde, zählt nicht mehr. Der Plan bleibt.
+  const zurueck = alter => n({ art: "wetten-neu", z: 1 }, alter);
+  assert.deepEqual(tischEreignis(zurueck(2), jetzt), { art: "wetten-neu", zeit: sek - 2, z: 1 });
+  assert.deepEqual(wettStand([...entschieden, zurueck(2)], jetzt), { wetten: [], leute: [] }, "Nach dem Zurücksetzen ist die Rangliste leer");
+  assert.deepEqual(wettStand([zurueck(2), ...entschieden].reverse(), jetzt), { wetten: [], leute: [] }, "Auch hier entscheidet die Reihenfolge der Zeilen nichts");
+  assert.deepEqual(wettStand([...entschieden, zurueck(2), punkte("Ben", 4, 1), wette("Cem", "0-0", "A", 2, 1)], jetzt).leute.map(l => [l.name, l.wurf, l.sieg]), [["Ben", 4, 0], ["Cem", 0, 4]], "Was danach kommt, zählt wieder, und der Plan gilt weiter");
+  assert.deepEqual(wettStand([...entschieden, zurueck(45)], jetzt).leute.map(l => [l.name, l.wurf, l.sieg]), [["Anna", 7, 6], ["Ben", 0, 0]], "Ein Zurücksetzen von früher nimmt nichts Späteres weg");
+  assert.equal(wettenNeu([zurueck(40), ...entschieden, zurueck(2)], jetzt), (sek - 2) * 1000);
+  assert.equal(wettenNeu(entschieden, jetzt), 0);
+  assert.deepEqual(gueltigeKonten([neuesKonto("Anna", jetzt), neuesKonto("Ben", jetzt, 7, 7)], jetzt), [neuesKonto("Anna", jetzt), neuesKonto("Ben", jetzt, 7, 7)], "Ein frisches Konto übersteht das Speichern");
+  assert.deepEqual([neuesKonto("Anna", jetzt).gemeldet, neuesKonto("Anna", jetzt, 0, 0).gemeldet], [-1, 0], "Frisch ist nichts eingetragen, nach dem Zurücksetzen gilt null als eingetragen");
   // Was nicht zählen darf: Freilos, fremdes Team, Spiel außerhalb des Plans, Plan ohne oder mit anderer Kennung
   const frei = { ...neuesTurnier(["A", "B", "C"]), id: "plan1" }; // A hat ein Freilos, B-C
   assert.equal(wettAusgang(frei, { spiel: "0-0", team: "A" }), null, "Auf ein Freilos kann niemand wetten");

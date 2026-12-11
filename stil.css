@@ -345,7 +345,8 @@ textarea, input, select {
 .stufen { display: grid; gap: .75rem; margin-bottom: 1rem; }
 .stufen .team { border-top: var(--linie); border-radius: .75rem; }
 .team span { display: block; font: 400 .9375rem/1.3 system-ui, sans-serif; } /* zweite Zeile: was die Stufe bedeutet oder wer im Team ist */
-#spielleiter .knopf + .fehler, #spielleiter .knopf + .fehler + p { margin-top: 1rem; }
+#spielleiter .knopf + .fehler, #spielleiter .knopf + .fehler + p, #l-wetten-status { margin-top: 1rem; }
+#l-wetten-status:empty { display: none; }
 .klein { font-size: .9375rem; }
 
 /* ---------- Teams auslosen: Jeder Spieler ist ein weißer Ball auf der Platte ---------- */

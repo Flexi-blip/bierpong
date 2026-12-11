@@ -139,7 +139,8 @@ function tischEreignis(nachricht, jetzt) {
   try {
     if (!nachricht || nachricht.event !== "message" || typeof nachricht.id !== "string" || !Number.isFinite(nachricht.time) || !(nachricht.time * 1000 + RUNDEN_DAUER > jetzt)) return null;
     const inhalt = JSON.parse(nachricht.message), kopf = { art: inhalt.art, zeit: nachricht.time, z: Number.isFinite(inhalt.z) ? inhalt.z : 0 };
-    if (inhalt.art === "leer" || inhalt.art === "treffer") return kopf; // „treffer“: Ein Becher wurde gescannt. Die Zeit des Dienstes zählt.
+    // „treffer“: Ein Becher wurde gescannt. Die Zeit des Dienstes zählt. „wetten-neu“: Der Spielleiter setzt die Wetten zurück.
+    if (inhalt.art === "leer" || inhalt.art === "treffer" || inhalt.art === "wetten-neu") return kopf;
     if (inhalt.art === "dabei" || inhalt.art === "raus") {
       const name = gueltigerName(inhalt.name);
       return name ? { ...kopf, name } : null;
@@ -225,6 +226,10 @@ function wurfStand(wetten, treffer, jetzt, basis = 0) {
   return { punkte, serie, liste };
 }
 // Die Wettkonten dieses Handys aus dem Speicher: mehrere Namen, damit ein Handy für alle reicht. Nach zwölf Stunden Pause fängt jeder bei null an.
+// Ein leeres Konto. So fängt ein Name an, und so steht er wieder da, wenn der Spielleiter die Wetten zurücksetzt.
+function neuesKonto(name, jetzt, basis = 0, gemeldet = -1) {
+  return { name, basis, wetten: [], roulette: [], seit: jetzt, automat: { drehs: 0, punkte: 0, letzter: null }, karten: { punkte: 0, haende: 0, hand: null }, zuletzt: jetzt, gemeldet };
+}
 function gueltigeKonten(wert, jetzt) {
   if (!Array.isArray(wert)) return [];
   const zahl = x => Number.isInteger(x) && x >= 0 && x <= 99999, walzen = w => Array.isArray(w) && w.length === 3 && w.every(x => Number.isInteger(x) && x >= 0 && x < WALZE.length);
@@ -342,11 +347,16 @@ function wettAusgang(t, wette) {
 // Alle Wetten auf dem Kanal. Wer wettet, wird am Namen erkannt, egal von welchem Handy.
 // Pro Name und Spiel zählt die erste Wette („gesetzt ist gesetzt“), bei den Punkten die neueste Meldung.
 // Abgerechnet wird jede Wette gegen den letzten Stand ihres Plans, auch wenn inzwischen ein neues Turnier läuft.
+// Wann hat der Spielleiter die Wetten zuletzt zurückgesetzt? In ms, 0 heißt nie.
+function wettenNeu(nachrichten, jetzt) {
+  return Math.max(0, ...nachrichten.map(n => tischEreignis(n, jetzt)).filter(e => e?.art === "wetten-neu").map(e => e.zeit * 1000));
+}
 function wettStand(nachrichten, jetzt) {
   const ereignisse = nachrichten.map(n => tischEreignis(n, jetzt)).filter(Boolean).sort((a, b) => a.zeit - b.zeit || a.z - b.z);
   const plaene = new Map(), wetten = new Map(), leute = new Map();
   for (const e of ereignisse) {
     if (e.art === "turnier" && e.t?.id) plaene.set(e.t.id, e.t);
+    if (e.art === "wetten-neu") { wetten.clear(); leute.clear(); } // zurückgesetzt: Was davor gesetzt und gemeldet wurde, zählt nicht mehr. Der Plan bleibt.
     if (e.art !== "wette") continue;
     const wer = e.name.toLowerCase(), platz = e.wette && JSON.stringify([wer, e.wette.plan, e.wette.spiel]);
     leute.set(wer, { wer, name: e.name, wurf: e.wurf, sieg: 0 });
@@ -421,4 +431,4 @@ function abprall(b, wo, zufall = Math.random) {
   return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };

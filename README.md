@@ -82,6 +82,8 @@ Der Härtegrad gilt für alle Handys: entspannt (halbe Schlücke), normal oder e
 
 Wer zuerst auf „Spielleiter werden“ tippt, ist Spielleiter der Runde und stellt für alle um. Die anderen sehen die Stufe, können sie aber nicht ändern. Mit „Spielleiter übernehmen“ wechselt die Rolle, mit „Runde beenden“ gilt wieder normal und der Platz ist frei. Zwölf Stunden nach der letzten Änderung endet die Runde von selbst.
 
+Der Spielleiter kann auf derselben Seite mit „Wetten zurücksetzen“ das Wettbüro leeren: Punkte, Serien, offene Wetten und die Wettkönig-Tabelle stehen dann auf allen Handys auf null, die Namen bleiben. Jedes Handy leert seine Konten, sobald es die Meldung liest, und nur einmal pro Meldung. Teams und Turnierplan bleiben unberührt.
+
 Das ist mit Absicht keine Sicherung, sondern eine Spielregel: Es gibt keinen Schlüssel und kein Passwort, jeder am Tisch könnte übernehmen.
 
 Der Stand der Runde liegt bei einem eigenen Nachrichtendienst (ntfy auf einem eigenen Server) unter der Adresse `RUNDE` in `app.js`. Dort stehen nur die Stufe und eine zufällige Kennung des Spielleiter-Handys. Jede Karte liest den Stand beim Öffnen. Ist der Dienst nicht erreichbar, gilt der zuletzt bekannte Stand, und gibt es ihn einmal nicht mehr, bleibt alles auf normal.

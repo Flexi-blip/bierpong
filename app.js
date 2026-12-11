@@ -184,6 +184,13 @@ async function tischSenden(inhalt) {
   const nachricht = await antwort.json().catch(() => null);
   return nachricht && typeof nachricht.id === "string" ? nachricht : { id: "eigen" + inhalt.z, time: Math.floor(inhalt.z / 1000), event: "message", message: body };
 }
+// Der Spielleiter hat die Wetten zurückgesetzt (zeit in ms): Dieses Handy leert seine Konten, einmal pro Meldung. Die Namen bleiben.
+function wettenLeeren(zeit) {
+  if (!(zeit > (Number(lies("bierpong-wetten-neu")) || 0))) return false;
+  merke("bierpong-wetten-neu", zeit);
+  merke("bierpong-wetten", gueltigeKonten(lies("bierpong-wetten"), Date.now()).map(k => neuesKonto(k.name, Date.now(), 0, 0)));
+  return true;
+}
 // Ruft aufnehmen(nachrichten) mit allem auf, was auf dem Kanal liegt und neu dazukommt. Gibt die Funktion zum Nachlesen zurück.
 function tischHoeren(aufnehmen) {
   const lesen = async () => {
@@ -1081,13 +1088,14 @@ function wettenStarten() {
     let neu = false, frisch = 0;
     for (const n of nachrichten) {
       const e = n && typeof n.id === "string" && !bekannt.has(n.id) && tischEreignis(n, Date.now());
-      if (!e || !["turnier", "wette", "treffer"].includes(e.art)) continue;
+      if (!e || !["turnier", "wette", "treffer", "wetten-neu"].includes(e.art)) continue;
       neu = !!bekannt.set(n.id, n);
       if (e.art !== "treffer") continue;
       if (!treffer.has(e.zeit * 1000)) frisch = Math.max(frisch, e.zeit * 1000);
       treffer.add(e.zeit * 1000);
     }
     if (!neu) return;
+    if (wettenLeeren(wettenNeu([...bekannt.values()], Date.now()))) konten = gueltigeKonten(lies(KEY), Date.now());
     merke(TREFFER, [...treffer].sort((x, y) => x - y).slice(-500));
     // „live“: Der Scan kommt herein, während die Seite schon offen ist
     if (frisch) kesselWeiter(Date.now() - wach > 4000 ? frisch : 0);
@@ -1127,7 +1135,7 @@ function wettenStarten() {
     if (fehler) return;
     // Wer schon Punkte eingetragen hat (anderes Handy, oder entfernt und wieder da), macht damit weiter
     const wurf = wettStand([...bekannt.values()], Date.now()).leute.find(l => l.wer === klein(name))?.wurf;
-    setze([...konten, { name, basis: wurf ?? 0, wetten: [], roulette: [], seit: Date.now(), automat: { drehs: 0, punkte: 0, letzter: null }, karten: { punkte: 0, haende: 0, hand: null }, zuletzt: Date.now(), gemeldet: wurf ?? -1 }]);
+    setze([...konten, neuesKonto(name, Date.now(), wurf ?? 0, wurf ?? -1)]);
     $("w-name").value = "";
     malen();
   };
@@ -1172,7 +1180,26 @@ function spielleiterStarten() {
     knopf.className = frei ? "knopf" : "knopf leise";
     knopf.disabled = beschaeftigt;
     knopf.onclick = () => meine ? senden("normal", "") : senden(runde.stufe, ich); // beenden heißt: normal und kein Spielleiter mehr
+    $("l-wetten-neu").disabled = !meine || beschaeftigt;
   }
+  // Punkte, Serien und offene Wetten auf allen Handys auf null. Jedes Handy leert seine Konten, sobald es die Meldung liest.
+  $("l-wetten-neu").onclick = async () => {
+    if (!confirm("Punkte und offene Wetten für alle auf null setzen?")) return;
+    const status = $("l-wetten-status");
+    beschaeftigt = true;
+    malen();
+    status.textContent = status.className = "";
+    try {
+      const nachricht = await tischSenden({ art: "wetten-neu", z: Date.now() });
+      wettenLeeren(nachricht.time * 1000); // gilt hier sofort, die anderen Handys bekommen es über den Kanal
+      status.textContent = "Zurückgesetzt.";
+    } catch {
+      status.className = "fehler";
+      status.textContent = "Hat nicht geklappt. Netz prüfen und noch mal tippen.";
+    }
+    beschaeftigt = false;
+    malen();
+  };
   async function senden(stufe, leiter) {
     beschaeftigt = true;
     malen();
