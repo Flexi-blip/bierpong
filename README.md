@@ -102,4 +102,4 @@ Die Seite liegt auf einem eigenen Server. Änderungen committen, dann `sh server
 
 ## Die Adresse darf sich nicht ändern
 
-Die Adresse `davidpong.de` steckt in jedem gedruckten QR-Code. Läuft die Domain aus oder zeigt sie nicht mehr auf den Server, führen alle Sticker ins Leere. Die frühere Adresse `flexi-blip.github.io/bierpong` leitet über den Zweig `gh-pages` dieses Repositorys weiter; solange es Sticker mit ihr gibt, darf das Repository nicht umbenannt oder gelöscht werden. Für eine neue Adresse die Zeile `basis` in `qr-erzeugen.swift` anpassen, `swift qr-erzeugen.swift` ausführen und alle Sticker neu drucken.
+Die Adresse `davidpong.de` steckt in jedem gedruckten QR-Code. Läuft die Domain aus oder zeigt sie nicht mehr auf den Server, führen alle Sticker ins Leere. Für eine neue Adresse die Zeile `basis` in `qr-erzeugen.swift` anpassen, `swift qr-erzeugen.swift` ausführen und alle Sticker neu drucken.
