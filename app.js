@@ -27,8 +27,12 @@ const alsSeite = e => {
   document.documentElement.classList.add("wechsel");
   e.viewTransition.finished.catch(() => {}).then(() => document.documentElement.classList.remove("wechsel"));
 };
-addEventListener("pageswap", alsSeite);
 addEventListener("pagereveal", alsSeite);
+// Der Wechsel über die Leiste ist wie in einer App sofort da, ohne Überblenden.
+let ueberLeiste = false;
+document.querySelector(".leiste").addEventListener("click", e => { ueberLeiste = !!e.target.closest("a"); });
+addEventListener("pageshow", () => { ueberLeiste = false; }); // zurück aus dem Seitenspeicher des Browsers
+addEventListener("pageswap", e => { if (ueberLeiste) e.viewTransition?.skipTransition(); else alsSeite(e); });
 
 // ---------- Ton: ein kurzes „Pock“ wie von einem Tischtennisball ----------
 let ton; // entsteht erst bei der ersten Berührung des Balls, vorher erlaubt der Browser keinen Ton
