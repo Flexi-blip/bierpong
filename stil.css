@@ -319,7 +319,44 @@ textarea, input, select {
 .fehler:empty { display: none; }
 .fehler { padding: .6rem .8rem; border-radius: .75rem; background: var(--weiss); color: var(--tinte); font-weight: 600; }
 .sieger { padding: 1.1rem 1rem; border-radius: 1rem; background: var(--ball); color: var(--tinte); font: 900 1.6rem/1.1 var(--kopf); font-stretch: 110%; text-align: center; }
-#t-baum section { margin: 1.5rem 0; }
+/* Nur der Spielleiter stellt ein. Alle anderen sehen dieselben Seiten ohne die Knöpfe dafür. */
+html:not(.leiter) .nur-leiter, html.leiter .nur-mitglied { display: none !important; }
+
+/* ---------- Turnierbaum: jede Runde eine Spalte, weiße Linien führen zum Finale ---------- */
+#t-baum {
+  --luecke: .875rem;
+  display: grid;
+  grid-auto-columns: minmax(6rem, 1fr);
+  grid-template-rows: auto;
+  grid-auto-rows: 1fr; /* gleich hohe Zeilen: So liegt jedes Spiel genau mittig vor seinen beiden Vorgängern */
+  column-gap: var(--luecke);
+  margin: 1rem 0 1.25rem;
+  padding: .25rem; /* Platz für den Fokusrahmen */
+  overflow-x: auto; /* ab 16 Teams wird der Baum breiter als das Handy */
+  overscroll-behavior-x: contain;
+}
+/* Ab drei Runden wird es eng: etwas breiter als der Text darüber, damit acht Teams ohne Wischen auf ein Handy passen */
+#t-baum:not([data-runden="1"], [data-runden="2"]) { margin-inline: -.75rem; }
+#t-baum h2 { grid-row: 1; margin: 0 0 .25rem; font-size: .9375rem; font-stretch: 90%; }
+.ast { position: relative; display: grid; align-content: center; padding-block: .375rem; }
+#t-baum .spiel { position: relative; margin: 0; }
+#t-baum .team { min-height: 2.75rem; padding: .45rem .5rem; font-size: .9375rem; font-stretch: 62%; hyphens: auto; } /* schmal gestellt, damit ein Teamname in die Spalte passt */
+#t-baum:is([data-runden="1"], [data-runden="2"]) .team { font-stretch: 88%; } /* bis vier Teams ist Platz für breitere Schrift */
+#t-baum .team[aria-pressed="true"]::before { content: none; } /* für den Haken ist kein Platz, die weiße Fläche zeigt den Sieger */
+#t-baum .team span { font-size: .8125rem; }
+/* Die Linien: von jedem Vorgänger waagerecht in die Lücke, dort senkrecht zur Mitte und weiter ins Spiel */
+.von-oben::before, .von-unten::after {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--luecke));
+  width: calc(var(--luecke) / 2);
+  box-sizing: border-box;
+  border: 0 solid var(--weiss);
+  border-right-width: 3px;
+}
+.von-oben::before { top: calc(25% - 1.5px); bottom: calc(50% - 1.5px); border-top-width: 3px; border-top-right-radius: .4rem; }
+.von-unten::after { top: calc(50% - 1.5px); bottom: calc(25% - 1.5px); border-bottom-width: 3px; border-bottom-right-radius: .4rem; }
+:is(.von-oben, .von-unten) > .spiel::before { content: ""; position: absolute; left: calc(var(--luecke) / -2); width: calc(var(--luecke) / 2); top: calc(50% - 1.5px); border-top: 3px solid var(--weiss); }
 /* Ein Spiel ist ein Kasten mit zwei Zeilen, damit auch lange Teamnamen in eine Zeile passen */
 .spiel { display: grid; margin-bottom: .75rem; }
 .team {
@@ -339,7 +376,11 @@ textarea, input, select {
 .team[aria-pressed="true"] { background: var(--weiss); color: var(--tinte); }
 .team[aria-pressed="true"]::before { content: "✓ "; }
 .team:disabled { border-style: dashed; opacity: .65; cursor: default; }
-.freilos { margin-bottom: .6rem; }
+/* Im Baum ist nur der leere Platz gestrichelt. Ein Team, das auf seinen Gegner wartet, steht fest da. */
+#t-baum .team:disabled:not(.offen) { border-style: solid; opacity: 1; }
+#t-baum .team.offen { border-style: dashed; opacity: .65; }
+#t-baum div.team { cursor: default; }
+#t-baum .team.gewonnen { background: var(--weiss); color: var(--tinte); }
 
 /* ---------- Spielleiter: drei Stufen untereinander ---------- */
 .stufen { display: grid; gap: .75rem; margin-bottom: 1rem; }

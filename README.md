@@ -34,13 +34,14 @@ Jede Runde spielt in ihrer eigenen Lobby. Teams, Turnierplan, Wetten und Härteg
 - Jeder gedruckte Sticker trägt die Lobby. Wer einen Becher scannt, ist dabei.
 - Ein Link oder Sticker einer anderen Lobby wechselt dorthin, das Handy fragt vorher einmal nach. Beim Wechseln und Verlassen löscht es, was zur alten Lobby gehört: Teams, Turnierplan und Wettkonten (`LOBBY_DATEN` in `app.js`).
 - Karten ziehen und die Widmung gehen auch ohne Lobby.
+- Wer die Lobby aufmacht, ist ihr Spielleiter (siehe „Spielleiter und Mitglieder“).
 - Der Code hat sechs Zeichen ohne 0, O, 1, I und L (`LOBBY_ZEICHEN` in `logik.js`). Er ist kein Passwort: Wer ihn kennt, spielt mit und kann alles, was jeder am Tisch kann.
 - Jede Lobby hat beim Nachrichtendienst zwei Kanäle (`kanal()` in `app.js`). Der Dienst hält 200 Kanäle gleichzeitig, das reicht für rund 100 Lobbys.
 - Eine installierte App auf dem iPhone teilt ihren Speicher nicht mit Safari. Wer dort beitritt, scannt den Code in der App oder tippt ihn ein.
 
 ## Becher mischen
 
-„Becher mischen“ oben auf der Startseite würfelt neu, welche Sorte an welchem Platz im Dreieck steht. Der Königsbecher bleibt in der Mitte, die Zahl der Becher pro Sorte bleibt gleich. Das Handy merkt sich den Aufbau (`bierpong-aufbau`), der Ausgangsaufbau steht in `AUFBAU` in `karten.js`. Jedes Handy mischt für sich.
+„Becher mischen“ oben auf der Startseite (nur beim Spielleiter) würfelt neu, welche Sorte an welchem Platz im Dreieck steht. Der Königsbecher bleibt in der Mitte, die Zahl der Becher pro Sorte bleibt gleich. Das Handy merkt sich den Aufbau (`bierpong-aufbau`), der Ausgangsaufbau steht in `AUFBAU` in `karten.js`. Jedes Handy mischt für sich.
 
 ## Wettbüro und Casino
 
@@ -68,7 +69,7 @@ Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht we
 
 Wer am Automaten und bei 17 und 4 spielt, wählt bei mehreren Namen unter „Wer spielt?“.
 
-**Siegerwette.** Wer einen Namen eingetragen hat, setzt 1 bis 5 Schlücke auf ein Team in einem offenen Spiel des Turnierplans. Pro Name und Spiel zählt die erste Wette. Tippt jemand im Turnierplan den Sieger an, rechnet jedes Handy von selbst ab: Verlierer trinken ihren Einsatz, Gewinner verteilen ihn und bekommen doppelt so viele Punkte. Jeder Turnierplan trägt dafür eine zufällige Kennung, damit ein neues Turnier keine alten Wetten erbt.
+**Siegerwette.** Wer einen Namen eingetragen hat, setzt 1 bis 5 Schlücke auf ein Team in einem offenen Spiel des Turnierplans. Pro Name und Spiel zählt die erste Wette. Tippt der Spielleiter im Turnierplan den Sieger an, rechnet jedes Handy von selbst ab: Verlierer trinken ihren Einsatz, Gewinner verteilen ihn und bekommen doppelt so viele Punkte. Jeder Turnierplan trägt dafür eine zufällige Kennung, damit ein neues Turnier keine alten Wetten erbt.
 
 **Wettkönig.** Die Rangliste zählt die Punkte aus Treffer-Wette, Casino und Siegerwette. Die Punkte aus Treffer-Wette und Casino trägt jeder mit „Punkte für alle eintragen“ ein, mit jeder Siegerwette gehen sie automatisch mit.
 
@@ -87,32 +88,34 @@ Beim ersten Aufruf speichert das Handy die ganze Seite. Danach läuft das Spiel 
 
 Der Scan-Knopf in der Leiste öffnet die Kamera in der Seite. Gelesen werden nur die Kategorie des Bechers und die Lobby, geöffnet wird immer die eigene Seite. Ist ein Sticker nicht lesbar, zieht ein Tipp auf die Becherfarbe dieselbe Karte. „Überspringen“ zieht eine andere Karte derselben Kategorie und kostet 3 Schlücke, je nach Härtegrad 2 oder 6.
 
-## Spielleiter und Härtegrad
+## Spielleiter und Mitglieder
 
-Der Härtegrad gilt für alle Handys: entspannt (halbe Schlücke), normal oder eskalativ (doppelte Schlücke). Eingestellt wird er pro Runde auf der Spielleiter-Seite (`?p=spielleiter`, über den Knopf „Spielleiter“ auf der Startseite oder den Spielleiter-Sticker).
+Jede Lobby hat einen Spielleiter: das Handy, das sie aufgemacht hat. Nur er trägt Namen ein, lost oder teilt Teams ein, startet das Turnier, tippt Sieger an, stellt den Härtegrad ein und setzt die Wetten zurück. Alle anderen sind Mitglieder: Sie scannen Becher, wetten, laden ein und sehen Teams und Turnierplan, aber ohne die Knöpfe dafür. „Becher mischen“, „Spielleiter“ und „Sticker drucken“ gibt es bei ihnen nicht.
 
-Wer zuerst auf „Spielleiter werden“ tippt, ist Spielleiter der Runde und stellt für alle um. Die anderen sehen die Stufe, können sie aber nicht ändern. Mit „Spielleiter übernehmen“ wechselt die Rolle, mit „Runde beenden“ gilt wieder normal und der Platz ist frei. Zwölf Stunden nach der letzten Änderung endet die Runde von selbst.
+- Spielleiter wird auch, wer den Spielleiter-Sticker scannt (`?p=spielleiter&l=CODE`, `leiterAusCode` in `logik.js`). So kommt die Rolle auf das Handy des Gastgebers, wenn die Lobby beim Drucken entstanden ist, und auf ein zweites Handy. Der Sticker gehört deshalb nicht auf den Tisch.
+- Die Rolle steht nur auf dem Handy (`bierpong-leiter`, der Code der Lobby). Die Seite blendet den Mitgliedern die Knöpfe aus (`nur-leiter` und `nur-mitglied` in `stil.css`), der Dienst prüft nichts. Das ist mit Absicht eine Spielregel und kein Schloss: Es gibt keinen Schlüssel und kein Passwort.
+- Geht das Handy des Spielleiters verloren und gibt es keinen Sticker, hilft nur eine neue Lobby.
 
-Der Spielleiter kann auf derselben Seite mit „Wetten zurücksetzen“ das Wettbüro leeren: Punkte, Serien, offene Wetten und die Wettkönig-Tabelle stehen dann auf allen Handys auf null, die Namen bleiben. Jedes Handy leert seine Konten, sobald es die Meldung liest, und nur einmal pro Meldung. Teams und Turnierplan bleiben unberührt.
+Der Härtegrad gilt für alle Handys: entspannt (halbe Schlücke), normal oder eskalativ (doppelte Schlücke). Der Spielleiter stellt ihn auf der Spielleiter-Seite ein (`?p=spielleiter`, über den Knopf „Spielleiter“ auf der Startseite). Zwölf Stunden nach der letzten Änderung gilt wieder normal.
 
-Das ist mit Absicht keine Sicherung, sondern eine Spielregel: Es gibt keinen Schlüssel und kein Passwort, jeder am Tisch könnte übernehmen.
+Auf derselben Seite leert „Wetten zurücksetzen“ das Wettbüro: Punkte, Serien, offene Wetten und die Wettkönig-Tabelle stehen dann auf allen Handys auf null, die Namen bleiben. Jedes Handy leert seine Konten, sobald es die Meldung liest, und nur einmal pro Meldung. Teams und Turnierplan bleiben unberührt.
 
-Der Stand der Runde liegt bei einem eigenen Nachrichtendienst (ntfy auf einem eigenen Server) auf dem Runden-Kanal der Lobby (`kanal("runde")` in `app.js`). Dort stehen nur die Stufe und eine zufällige Kennung des Spielleiter-Handys. Jede Karte liest den Stand beim Öffnen. Ist der Dienst nicht erreichbar, gilt der zuletzt bekannte Stand, und gibt es ihn einmal nicht mehr, bleibt alles auf normal.
+Der Härtegrad liegt bei einem eigenen Nachrichtendienst (ntfy auf einem eigenen Server) auf dem Runden-Kanal der Lobby (`kanal("runde")` in `app.js`). Jede Karte liest ihn beim Öffnen. Ist der Dienst nicht erreichbar, gilt der zuletzt bekannte Stand, und gibt es ihn einmal nicht mehr, bleibt alles auf normal.
 
 ## Teams und Turnierplan
 
-Das Spiel geht mit einem Handy für alle, einem pro Team oder jeder mit seinem. Alle Handys zeigen denselben Stand.
+Das Spiel geht mit einem Handy für alle, einem pro Team oder jeder mit seinem. Alle Handys zeigen denselben Stand, einstellen kann nur der Spielleiter.
 
-Auf der Seite „Teams“ (`?p=teams`) trägt jeder einen Namen ein, auch mehrere vom selben Handy. Die Liste füllt sich auf allen Handys von selbst. Ein Handy wählt 2er- oder 3er-Teams und lost aus, das Ergebnis steht sofort bei allen. Jedes Team bekommt dabei einen zufälligen Namen aus der Liste `TEAMNAMEN` in `karten.js`, dahinter steht, wer drin ist. Geht die Zahl nicht auf, werden die Teams so gleich wie möglich: Bei 2er-Teams und ungerader Zahl gibt es ein 3er-Team, allein spielt niemand. Wer sich nach der Auslosung einträgt, steht unter „Noch ohne Team“, bis neu gelost wird.
+Auf der Seite „Teams“ (`?p=teams`) trägt der Spielleiter die Namen ein. Er wählt 2er- oder 3er-Teams und lost aus, das Ergebnis steht sofort bei allen. Jedes Team bekommt dabei einen zufälligen Namen aus der Liste `TEAMNAMEN` in `karten.js`, dahinter steht, wer drin ist. Geht die Zahl nicht auf, werden die Teams so gleich wie möglich: Bei 2er-Teams und ungerader Zahl gibt es ein 3er-Team, allein spielt niemand. Wer nach der Auslosung dazukommt, steht unter „Noch ohne Team“, bis neu gelost wird.
 
 Statt zu losen geht auch „Selbst einteilen“: Namen antippen, die zusammen spielen. Bei der gewählten Teamgröße ist ein Team voll und das nächste fängt an, „Nächstes Team“ schließt eins früher, das × holt einen Namen zurück. Die Auswahl liegt nur auf diesem Handy, bis alle verteilt sind und „Fertig“ sie wie eine Auslosung an alle schickt, wieder mit zufälligen Teamnamen.
 
-„Turnier mit diesen Teams starten“ macht aus den Teams den K.-o.-Plan. Das ist freiwillig: Im Turnierplan (`?p=turnier`) lassen sich Teams auch von Hand eintragen. Der Plan steht auf jedem Handy, das die Seite öffnet, und jedes Handy kann Sieger antippen. Tippen zwei Handys fast gleichzeitig, zeigen danach alle denselben Plan, aber einer der beiden Tipps kann fehlen und muss noch einmal getippt werden.
+„Turnier mit diesen Teams starten“ macht aus den Teams den K.-o.-Plan. Das ist freiwillig: Im Turnierplan (`?p=turnier`) kann der Spielleiter Teams auch von Hand eintragen. Der Plan ist ein Baum: Jede Runde ist eine Spalte, weiße Linien führen von zwei Spielen zum nächsten, das Finale steht rechts. Bis acht Teams passt er auf ein Handy, darüber lässt er sich seitlich wischen. Ein Freilos ist kein Spiel: Das Team steht gleich in der nächsten Runde, ohne Linie davor (`zufluss` in `logik.js`). Der Spielleiter tippt die Sieger an, alle anderen sehen den Plan ohne Knöpfe. Tippen zwei Spielleiter-Handys fast gleichzeitig, zeigen danach alle denselben Plan, aber einer der beiden Tipps kann fehlen und muss noch einmal getippt werden.
 
 Anmeldungen, Auslosungen und der Turnierplan liegen wie die Runde beim Nachrichtendienst, auf dem Tisch-Kanal der Lobby (`kanal("tisch")` in `app.js`), und verfallen dort nach zwölf Stunden. Dazu gehört:
 
 - Die Namen sind für jeden lesbar, der den Lobby-Code kennt. Ein Vor- oder Spitzname reicht.
-- Jeder am Tisch kann Namen austragen, neu auslosen, neu einteilen oder den Plan löschen. Das ist wie beim Spielleiter eine Spielregel, keine Sicherung.
+- Namen austragen, neu auslosen, neu einteilen und den Plan löschen kann nur der Spielleiter. Das regelt die Seite, nicht der Dienst.
 - Der Dienst erlaubt pro Internetanschluss 5000 Nachrichten am Tag. Hängen alle im selben WLAN, zählen sie als ein Anschluss.
 - Der Dienst nimmt nur die Bierpong-Kanäle an. Zieht er um, ändert sich nur die Adresse in `kanal()` in `app.js`; die Sticker bleiben gültig.
 - Ohne Netz zeigt die Seite den zuletzt bekannten Stand. Eintragen und Auslosen brauchen Netz. Ein Turnier mit von Hand eingetragenen Teams geht auch ohne, es steht dann nur auf diesem Handy.
@@ -121,9 +124,9 @@ Anmeldungen, Auslosungen und der Turnierplan liegen wie die Runde beim Nachricht
 
 `druck.html` ist auf selbstklebende A4-Etikettenbögen ausgelegt, voreingestellt auf 70 × 38,1 mm mit 21 Etiketten pro Blatt. Andere Formate mit 70 mm Breite stehen in der Auswahl; ein neues Format ist eine Zeile in `FORMATE` in `druck.html`.
 
-Blatt 1 enthält 20 Becher-Sticker für beide Tischseiten und die Geschenkkarte für David, Blatt 2 den Mitspielen-Sticker für den Tisch, den Spielleiter-Sticker und Ersatz-Sticker.
+Blatt 1 enthält 20 Becher-Sticker für beide Tischseiten und die Geschenkkarte für David, Blatt 2 den Mitspielen-Sticker für den Tisch, den Spielleiter-Sticker für den Gastgeber und Ersatz-Sticker.
 
-Alle Sticker eines Drucks gehören zu einer Lobby. Die Druckseite nimmt die Lobby dieses Browsers und legt eine an, wenn es noch keine gibt. Im Feld „Lobby-Code“ lässt sich für eine andere drucken. Sticker ohne Lobby aus einem älteren Druck ziehen weiter Karten, bringen aber niemanden in eine Lobby.
+Alle Sticker eines Drucks gehören zu einer Lobby. Die Druckseite nimmt die Lobby dieses Browsers und legt eine an, wenn es noch keine gibt. Spielleiter wird dann, wer den Spielleiter-Sticker scannt. Im Feld „Lobby-Code“ lässt sich für eine andere drucken. Sticker ohne Lobby aus einem älteren Druck ziehen weiter Karten, bringen aber niemanden in eine Lobby.
 
 1. Probedruck mit Hilfslinien auf normalem Papier machen und mit einem Etikettenbogen gegen das Licht halten.
 2. Sitzt der Druck daneben, mit „Verschieben“ in Millimetern ausgleichen. Der Browser merkt sich die Einstellung.

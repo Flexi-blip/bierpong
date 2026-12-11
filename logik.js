@@ -59,6 +59,9 @@ function sieger(t, r, m) {
   return a !== null && b !== null && (tipp === a || tipp === b) ? tipp : null;
 }
 
+// Für den Baum: Kommt in Runde r bei Spiel m von oben und von unten ein Spiel an? Ein Freilos ist kein Spiel.
+const zufluss = (t, r, m) => [0, 1].map(i => r > 1 || (r === 1 && t.runde1[2 * m + i][1] !== null));
+
 function setzeSieger(t, r, m, name) {
   if (t.tipps[r + "-" + m] === name) return t;
   const tipps = { ...t.tipps, [r + "-" + m]: name };
@@ -102,6 +105,10 @@ function lobbyAusCode(text) {
   } catch { return ""; } // kein Link
 }
 // Ein QR-Code als SVG. qrcode ist die Bibliothek aus fremd/qrcode.js. Der weiße Rand von 4 Modulen gehört zum Standard.
+// Der Spielleiter-Sticker ist ein Lobby-Link auf die Spielleiter-Seite. Wer ihn scannt, leitet die Lobby.
+function leiterAusCode(text) {
+  try { return new URL(text).searchParams.get("p") === "spielleiter" ? lobbyAusCode(text) : ""; } catch { return ""; }
+}
 function qrBild(text, qrcode, korrektur = "Q") {
   const qr = qrcode(0, korrektur);
   qr.addData(text);
@@ -459,4 +466,4 @@ function abprall(b, wo, zufall = Math.random) {
   return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };

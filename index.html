@@ -35,7 +35,7 @@
 
   <section class="wurf" aria-labelledby="h-becher">
     <div class="pillen">
-      <button id="mischen" class="knopf leise" type="button">Becher mischen</button>
+      <button id="mischen" class="knopf leise nur-leiter" type="button">Becher mischen</button>
       <button id="e-auf" class="knopf leise" type="button">Einladen</button>
     </div>
     <div id="feld" class="feld">
@@ -66,8 +66,8 @@
   </section>
 
   <nav aria-label="Mehr">
-    <a class="knopf leise" href="?p=spielleiter">Spielleiter</a>
-    <a class="knopf leise" href="druck.html">Sticker drucken</a>
+    <a class="knopf leise nur-leiter" href="?p=spielleiter">Spielleiter</a>
+    <a class="knopf leise nur-leiter" href="druck.html">Sticker drucken</a>
     <button id="installieren" class="knopf leise" type="button" hidden>Als App installieren</button>
     <p id="installieren-tipp" class="klein" role="status"></p>
   </nav>
@@ -97,7 +97,8 @@
     <p>Wer verliert, ist raus.</p>
     <p id="t-status" class="fehler" role="alert"></p>
   </header>
-  <form id="t-form">
+  <section id="t-leer" class="nur-mitglied"><p>Noch kein Turnier. Der Spielleiter startet es.</p></section>
+  <form id="t-form" class="nur-leiter">
     <label for="t-teams">Teams, eins pro Zeile</label>
     <textarea id="t-teams" rows="6" autocomplete="off" aria-describedby="t-fehler"></textarea>
     <p id="t-fehler" class="fehler" role="alert"></p>
@@ -106,9 +107,9 @@
   </form>
   <section id="t-plan" aria-label="Spiele" hidden>
     <p id="t-sieger" class="sieger" role="status" hidden></p>
-    <p id="t-tipp">Sieger antippen.</p>
-    <div id="t-baum"></div>
-    <button id="t-neu" class="knopf leise" type="button">Neues Turnier starten</button>
+    <p id="t-tipp" class="nur-leiter">Sieger antippen.</p>
+    <div id="t-baum" role="group" aria-label="Turnierbaum" tabindex="0"></div>
+    <button id="t-neu" class="knopf leise nur-leiter" type="button">Neues Turnier starten</button>
   </section>
 </main>
 
@@ -196,9 +197,10 @@
 <main id="teams" class="platte" hidden>
   <header>
     <h1>Teams</h1>
-    <p>Alle tragen sich ein. Dann losen oder selbst einteilen.</p>
+    <p class="nur-leiter">Trag alle ein. Dann losen oder selbst einteilen.</p>
+    <p class="nur-mitglied">Die Teams stellt der Spielleiter auf.</p>
   </header>
-  <form id="m-form">
+  <form id="m-form" class="nur-leiter">
     <label for="m-name">Name eintragen</label>
     <div class="zeile">
       <input id="m-name" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-describedby="m-fehler">
@@ -213,7 +215,7 @@
     <h3 id="m-rest-titel" hidden>Noch ohne Team</h3>
     <ul id="m-liste" class="spieler"></ul>
   </section>
-  <section aria-label="Teams bilden">
+  <section class="nur-leiter" aria-label="Teams bilden">
     <button id="m-turnier" class="knopf" type="button" hidden>Turnier mit diesen Teams starten</button>
     <h3 id="m-groesse-titel">Teamgröße</h3>
     <div id="m-groesse" class="stufen zwei" role="group" aria-labelledby="m-groesse-titel"></div>
@@ -246,10 +248,8 @@
     <h1>Spielleiter</h1>
     <p>Stellt ein, wie hart getrunken wird. Gilt für alle.</p>
   </header>
-  <section aria-label="Härtegrad der Runde">
-    <p id="l-rolle" role="status"></p>
+  <section aria-label="Härtegrad">
     <div id="l-stufen" class="stufen"></div>
-    <button id="l-knopf" class="knopf" type="button"></button>
     <p id="l-status" class="fehler" role="alert"></p>
     <p class="klein">Nach zwölf Stunden gilt wieder normal.</p>
   </section>
@@ -298,6 +298,7 @@
   <h2 id="e-titel">Lobby <span id="e-code"></span></h2>
   <div id="e-qr" class="qr"></div>
   <p>Scannen oder Code eintippen, dann ist man dabei.</p>
+  <p class="nur-leiter">Du bist Spielleiter. Teams, Turnier und Härtegrad stellst nur du ein.</p>
   <form method="dialog"><button class="knopf" autofocus>Fertig</button></form>
   <button id="e-raus" class="knopf text" type="button">Lobby verlassen</button>
 </dialog>

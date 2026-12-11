@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU, TEAMNAMEN } = require("./karten.js");
-const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
+const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -431,6 +431,16 @@ for (let n = 2; n <= 33; n++) {
 }
 
 // Ein geändertes Ergebnis lässt alle Folgespiele verfallen, andere Äste bleiben
+{
+  // Der Baum zeichnet Linien nur von echten Spielen. Fünf Teams: drei Freilose, ein Spiel (D-E) in der ersten Runde.
+  const fuenf = neuesTurnier(["A", "B", "C", "D", "E"]);
+  assert.deepEqual(zufluss(fuenf, 0, 3), [false, false], "In die erste Runde führt keine Linie");
+  assert.deepEqual(zufluss(fuenf, 1, 0), [false, false], "A und B kommen per Freilos, nicht aus einem Spiel");
+  assert.deepEqual(zufluss(fuenf, 1, 1), [false, true], "C kommt per Freilos, der Gegner aus D-E");
+  assert.deepEqual(zufluss(fuenf, 2, 0), [true, true], "Ins Finale führen immer zwei Spiele");
+  const acht = neuesTurnier(["A", "B", "C", "D", "E", "F", "G", "H"]);
+  for (const m of [0, 1]) assert.deepEqual(zufluss(acht, 1, m), [true, true]);
+}
 let t = neuesTurnier(["A", "B", "C", "D", "E", "F", "G", "H"]); // A-H, B-G, C-F, D-E
 for (const [r, m, name] of [[0, 0, "A"], [0, 1, "B"], [0, 2, "C"], [0, 3, "D"], [1, 0, "A"], [1, 1, "C"], [2, 0, "A"]]) t = setzeSieger(t, r, m, name);
 assert.equal(sieger(t, 2, 0), "A");
@@ -483,6 +493,10 @@ assert.equal(sieger({ ...t, tipps: { ...t.tipps, "1-0": "Z" } }, 1, 0), null, "U
   assert.equal(neueLobby(() => [0, 0.5, 0.999999, 0.1, 0.2, 0.3][i++]), "AS9DGK");
   for (let n = 0; n < 200; n++) { const code = neueLobby(); assert.equal(gueltigeLobby(code), code); }
   assert.equal(lobbyAusCode("https://davidpong.de/?l=K7M2QP"), "K7M2QP");
+  // Nur der Spielleiter-Sticker macht zum Spielleiter: Lobby-Link auf die Spielleiter-Seite
+  assert.equal(leiterAusCode("https://davidpong.de/?p=spielleiter&l=k7m2qp"), "K7M2QP");
+  for (const kein of ["https://davidpong.de/?l=K7M2QP", "https://davidpong.de/?k=s&l=K7M2QP", "https://davidpong.de/?p=teams&l=K7M2QP", "https://davidpong.de/?p=spielleiter", "https://davidpong.de/?p=spielleiter&l=nix", "spielleiter", ""])
+    assert.equal(leiterAusCode(kein), "", "Kein Spielleiter-Sticker: " + kein);
   assert.equal(lobbyAusCode("https://davidpong.de/?k=s&l=k7m2qp"), "K7M2QP", "Becher-Sticker tragen die Lobby mit");
   assert.equal(kategorieAusCode("https://davidpong.de/?k=s&l=K7M2QP", KATEGORIEN), "s");
   for (const ohne of ["https://davidpong.de/", "https://davidpong.de/?k=s", "https://davidpong.de/?l=zu-kurz", "javascript:alert(1)//?l=K7M2QP", "K7M2QP", ""]) assert.equal(lobbyAusCode(ohne), "", `Lobby aus ${ohne}`);

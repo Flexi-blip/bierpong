@@ -92,7 +92,7 @@
 <header class="hinweis">
   <h1>Sticker drucken</h1>
   <ol>
-    <li>Alle Sticker gehören zu einer Lobby. Wer einen scannt, spielt dort mit.</li>
+    <li>Alle Sticker gehören zu einer Lobby. Wer einen scannt, spielt dort mit. Wer den Spielleiter-Sticker scannt, leitet sie.</li>
     <li>Das Format steht auf der Packung der Etiketten.</li>
     <li>Erst mit Hilfslinien auf normalem Papier drucken und gegen einen Etikettenbogen halten. Sitzt es schief, mit „Verschieben“ ausgleichen.</li>
     <li>Im Druckdialog: Größe 100 %, Ränder „Keine“, Kopf- und Fußzeilen aus.</li>
@@ -143,7 +143,7 @@
   try { lobby = gueltigeLobby(JSON.parse(localStorage.getItem("bierpong-lobby"))); } catch {}
   if (!lobby) {
     lobby = neueLobby(() => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32);
-    try { localStorage.setItem("bierpong-lobby", JSON.stringify(lobby)); } catch {}
+    try { localStorage.setItem("bierpong-lobby", JSON.stringify(lobby)); localStorage.setItem("bierpong-leiter", JSON.stringify(lobby)); } catch {} // wer sie aufmacht, leitet sie
   }
   $("lobby").value = lobby;
   const adresse = art => BASIS + ({ david: "?p=david&", leiter: "?p=spielleiter&", start: "?" }[art] ?? `?k=${art}&`) + "l=" + lobby;
@@ -152,7 +152,7 @@
     const sorte = KATEGORIEN[art];
     const [klasse, bild, symbol, titel, unter] = sorte ? [art, art, sorte.symbol, sorte.name, ""]
       : art === "david" ? ["x", "david", "🎁", "Für David", "Scannen und auspacken"]
-      : art === "leiter" ? ["x", "leiter", "🎩", "Spielleiter", "Härtegrad einstellen"]
+      : art === "leiter" ? ["x", "leiter", "🎩", "Spielleiter", "Nur für den Gastgeber"]
       : ["x", "start", "🏓", "Mitspielen", "Lobby " + lobby];
     const qr = qrBild(adresse(bild), qrcode).replace("<svg ", `<svg role="img" aria-label="QR-Code ${titel}" `);
     return `<div class="etikett ${klasse}">${qr}<div class="feld"><span>${symbol}</span><b>${titel}</b>${unter && `<small>${unter}</small>`}</div></div>`;
