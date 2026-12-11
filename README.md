@@ -53,7 +53,7 @@ Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht we
 
 **Automat.** Drei Walzen mit fünf Zeichen. Ein Dreh ist geschenkt, jeder gescannte Becher seit dem Eintragen des Namens bringt einen dazu. Was drei gleiche, drei Kronen und zwei gleiche bringen, steht in `automatGewinn` in `logik.js`. Das Ergebnis ist beim Tippen gespeichert, die Walzen laufen nur noch aus.
 
-**17 und 4.** Gegen die Bank, Einsatz 1 bis 3 Schlücke. Wer näher an 21 ist, gewinnt: Einsatz verteilen und doppelt so viele Punkte, sonst Einsatz trinken. 21 mit zwei Karten zählt doppelt, die Bank zieht bis 17 (`HAND_ZAHLT` in `logik.js`). Hände gibt es wie Drehs: eine geschenkt, eine pro gescanntem Becher. Ohne diese Grenze könnte sich jemand die Rangliste am Handy erspielen. Die offene Hand liegt im Konto und übersteht ein Neuladen.
+**17 und 4.** Gegen die Bank, Einsatz 1 bis 3 Schlücke. Wer näher an 21 ist, gewinnt: Einsatz verteilen und doppelt so viele Punkte, sonst Einsatz trinken. Zwei Asse gewinnen sofort, auch gegen 21 der Bank. Sie und 21 mit zwei Karten zählen doppelt, die Bank zieht bis 17 (`HAND_ZAHLT` in `logik.js`). Hände gibt es wie Drehs: eine geschenkt, eine pro gescanntem Becher. Ohne diese Grenze könnte sich jemand die Rangliste am Handy erspielen. Die offene Hand liegt im Konto und übersteht ein Neuladen.
 
 Wer am Automaten und bei 17 und 4 spielt, wählt bei mehreren Namen unter „Wer spielt?“.
 

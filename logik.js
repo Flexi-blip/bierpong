@@ -320,13 +320,16 @@ function bankSpielt(bank, zufall = Math.random) {
   return b;
 }
 // „blackjack“ heißt: 21 mit den ersten zwei Karten. Das schlägt jede andere 21.
+// Zwei Asse („Feuer“) schlagen alles, auch die 21 der Bank. Das gilt nur für den Spieler, bei der Bank sind zwei Asse einfach 12.
+const zweiAsse = karten => karten.length === 2 && karten.every(n => n % 13 === 12);
 function handAusgang(spieler, bank) {
+  if (zweiAsse(spieler)) return "asse";
   const s = handWert(spieler), b = handWert(bank), sofortS = s === 21 && spieler.length === 2, sofortB = b === 21 && bank.length === 2;
   if (s > 21) return "verloren";
   if (sofortS || sofortB) return sofortS && sofortB ? "gleich" : sofortS ? "blackjack" : "verloren";
   return b > 21 || s > b ? "gewonnen" : s < b ? "verloren" : "gleich";
 }
-const HAND_ZAHLT = { blackjack: [4, 2], gewonnen: [2, 1], gleich: [0, 0], verloren: [0, 0] }; // [Punkte, Schlücke zum Verteilen] je Schluck Einsatz
+const HAND_ZAHLT = { asse: [4, 2], blackjack: [4, 2], gewonnen: [2, 1], gleich: [0, 0], verloren: [0, 0] }; // [Punkte, Schlücke zum Verteilen] je Schluck Einsatz
 
 // Siegerwette: Hat das Team gewonnen (true), verloren (false), oder ist noch nichts entschieden (null)?
 function wettAusgang(t, wette) {
@@ -418,4 +421,4 @@ function abprall(b, wo, zufall = Math.random) {
   return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };

@@ -892,7 +892,7 @@ function wettenStarten() {
     aendere(wer.name, { karten: { punkte: wer.karten.punkte + (aus ? HAND_ZAHLT[aus][0] * hand.einsatz : 0), haende: wer.karten.haende + neueHaende, hand }, zuletzt: Date.now() });
     brummen(25);
     malen(`[data-f="b-karte"], [data-f="b-einsatz-${hand.einsatz}"]`);
-    if (aus === "blackjack") { ballregen(); brummen([40, 60, 40]); }
+    if (aus === "blackjack" || aus === "asse") { ballregen(); brummen([40, 60, 40]); }
   }
   const offeneHand = () => { const wer = spieler(), hand = wer?.karten.hand; return hand && !hand.fertig ? [wer, hand] : []; };
   function kartenMalen(wer) {
@@ -903,7 +903,7 @@ function wettenStarten() {
         el("div", { class: "blatt" }, ...hand.bank.map(kartenBild), ...(hand.fertig ? [] : [el("span", { class: "spielkarte zu", role: "img", "aria-label": "verdeckte Karte" }, "\u00a0")])),
         el("h3", {}, `${wer.name}: ${s}`), el("div", { class: "blatt" }, ...hand.spieler.map(kartenBild)));
       if (aus) teile.push(el("ul", { class: "ergebnis" }, el("li", HAND_ZAHLT[aus][1] ? { class: "gut" } : {},
-        aus === "blackjack" ? `21 mit zwei Karten. Verteile ${schluecke(2 * e)}. +${punkteText(HAND_ZAHLT[aus][0] * e)}.`
+        aus === "blackjack" || aus === "asse" ? `${aus === "asse" ? "Zwei Asse" : "21 mit zwei Karten"}. Verteile ${schluecke(HAND_ZAHLT[aus][1] * e)}. +${punkteText(HAND_ZAHLT[aus][0] * e)}.`
           : aus === "gewonnen" ? `Gewonnen: ${s} gegen ${b}. Verteile ${schluecke(e)}. +${punkteText(HAND_ZAHLT[aus][0] * e)}.`
           : aus === "gleich" ? `Unentschieden: ${s} gegen ${b}.`
           : s > 21 ? `Überkauft mit ${s}. Trink ${schluecke(e)}.` : `Verloren: ${s} gegen ${b}. Trink ${schluecke(e)}.`)));
@@ -927,13 +927,13 @@ function wettenStarten() {
           const spielt = spieler();
           if (!spielt || offeneHand().length || !kartenFrei(spielt, [...treffer])) return;
           const neu = { einsatz: i + 1, spieler: [spielkarte(), spielkarte()], bank: [spielkarte()], fertig: false };
-          handSetzen(spielt, handWert(neu.spieler) === 21 ? beenden(neu) : neu, 1);
+          handSetzen(spielt, handWert(neu.spieler) === 21 || zweiAsse(neu.spieler) ? beenden(neu) : neu, 1); // beides gewinnt sofort
         };
         return knopf;
       })));
     $("b-tisch").replaceChildren(...teile);
     $("b-frei").textContent = !wer ? "Erst oben einen Namen eintragen." : hand && !hand.fertig ? "" : frei > 1 ? frei + " Hände frei." : frei ? "Eine Hand frei." : "Keine Hand frei. Der nächste Becher bringt eine.";
-    $("b-regel").textContent = "Gewonnen heißt Einsatz verteilen, verloren heißt Einsatz trinken. 21 mit zwei Karten zählt doppelt. Die Bank zieht bis 17.";
+    $("b-regel").textContent = "Gewonnen heißt Einsatz verteilen, verloren heißt Einsatz trinken. Zwei Asse gewinnen sofort. Sie zählen doppelt, 21 mit zwei Karten auch. Die Bank zieht bis 17.";
   }
   $("c-wer").onchange = () => malen("#c-wer");
 

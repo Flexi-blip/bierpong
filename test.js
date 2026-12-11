@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU, TEAMNAMEN } = require("./karten.js");
-const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
+const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -299,7 +299,12 @@ for (const stufe of Object.keys(STUFEN))
   assert.deepEqual([[k("K", "9"), k("10", "7")], [k("K", "7"), k("10", "9")], [k("K", "9"), k("10", "9")], [k("K", "D", "5"), k("7")], [k("K", "9"), k("10", "6", "8")], [k("A", "K"), k("10", "7")],
     [k("A", "K"), k("A", "D")], [k("7", "7", "7"), k("A", "K")], [k("7", "7", "7"), k("10", "5", "6")], [k("A", "K"), k("10", "5", "6")]].map(([s, b]) => handAusgang(s, b)),
     ["gewonnen", "verloren", "gleich", "verloren", "gewonnen", "blackjack", "gleich", "verloren", "gleich", "blackjack"]);
-  assert.deepEqual(Object.keys(HAND_ZAHLT).sort(), ["blackjack", "gewonnen", "gleich", "verloren"]);
+  // Zwei Asse gewinnen immer, auch gegen 21 der Bank. Ein drittes Blatt macht daraus eine normale Hand.
+  assert.deepEqual([[k("A", "A"), k("10", "7")], [k("A", "A"), k("A", "K")], [k("A", "A"), k("7", "7", "7")], [k("A", "A", "3"), k("10", "7")], [k("A", "A", "3"), k("10", "4")]].map(([s, b]) => handAusgang(s, b)),
+    ["asse", "asse", "asse", "verloren", "gewonnen"]);
+  assert.deepEqual([zweiAsse(k("A", "A")), zweiAsse([12, 51]), zweiAsse(k("A", "K")), zweiAsse(k("A", "A", "A")), zweiAsse(k("A"))], [true, true, false, false, false]);
+  assert.deepEqual(HAND_ZAHLT.asse, HAND_ZAHLT.blackjack);
+  assert.deepEqual(Object.keys(HAND_ZAHLT).sort(), ["asse", "blackjack", "gewonnen", "gleich", "verloren"]);
   assert.ok(KARTEN_EINSATZ_MAX >= 1 && HAND_ZAHLT.blackjack[0] > HAND_ZAHLT.gewonnen[0] && HAND_ZAHLT.verloren[0] === 0);
 
   for (const kaputt of [null, undefined, "x", {}, 7]) assert.deepEqual(gueltigeKonten(kaputt, jetzt), []);
