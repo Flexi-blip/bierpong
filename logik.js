@@ -55,4 +55,41 @@ function setzeSieger(t, r, m, name) {
   return { ...t, tipps };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger };
+// --- Ballwurf auf der Startseite. Die Platte von oben: x/y in Pixeln, z ist die Höhe über dem Tisch, Zeit in ms.
+const SCHWERKRAFT = 0.0022; // Pixel pro ms²
+const ABWURF_HOCH = 0.75;   // Steigtempo beim Abwurf, ergibt knapp 0,7 s Flug
+const WURF_FAKTOR = 0.38;   // wie viel vom Fingertempo in Weite umgesetzt wird
+const FINGER_MAX = 2.4;     // Pixel pro ms; schnellere Wischer fliegen nicht weiter
+
+function abwurf(x, y, fingerVx, fingerVy) {
+  const tempo = Math.hypot(fingerVx, fingerVy);
+  const faktor = WURF_FAKTOR * Math.min(tempo, FINGER_MAX) / (tempo || 1);
+  return { x, y, z: 0, vx: fingerVx * faktor, vy: fingerVy * faktor, vz: ABWURF_HOCH };
+}
+
+function ballSchritt(b, dt) {
+  return { ...b, x: b.x + b.vx * dt, y: b.y + b.vy * dt, z: b.z + b.vz * dt - SCHWERKRAFT * dt * dt / 2, vz: b.vz - SCHWERKRAFT * dt };
+}
+
+// Wo der Ball aufkommt: im Becher, auf einem Becherrand oder auf dem Tisch.
+// becher = [{ x, y, r }] mit r als Außenradius. Die Öffnung ist kleiner als der Rand.
+function landung(b, becher) {
+  for (const c of becher) {
+    const abstand = Math.hypot(b.x - c.x, b.y - c.y);
+    if (abstand < c.r * 0.72) return { typ: "treffer", becher: c };
+    if (abstand < c.r * 1.05) return { typ: "rand", becher: c };
+  }
+  return { typ: "tisch" };
+}
+
+function abprall(b, wo, zufall = Math.random) {
+  if (wo.typ === "rand") {
+    // Vom Rand springt der Ball vom Bechermittelpunkt weg, mit etwas Zufall.
+    const dx = b.x - wo.becher.x, dy = b.y - wo.becher.y, abstand = Math.hypot(dx, dy) || 1;
+    const tempo = Math.hypot(b.vx, b.vy) * 0.6 + 0.08;
+    return { ...b, z: 0, vx: dx / abstand * tempo + (zufall() - 0.5) * 0.1, vy: dy / abstand * tempo + (zufall() - 0.5) * 0.1, vz: -b.vz * 0.5 };
+  }
+  return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
+}
+
+if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, abwurf, ballSchritt, landung, abprall };

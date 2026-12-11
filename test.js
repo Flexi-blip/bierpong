@@ -69,4 +69,50 @@ assert.equal(sieger(t, 2, 0), null, "Finale muss neu gespielt werden");
 assert.equal(sieger(t, 1, 1), "C", "Anderer Ast bleibt");
 assert.equal(sieger({ ...t, tipps: { ...t.tipps, "1-0": "Z" } }, 1, 0), null, "Unbekannter Name zählt nicht");
 
+// Ballwurf: Flugzeit und Weite passen zu den Konstanten, zu schnelle Wischer werden begrenzt
+{
+  const { abwurf, ballSchritt, landung, abprall } = require("./logik.js");
+  let b = abwurf(100, 400, 0, -1.2), zeit = 0;
+  while (!(b.z <= 0 && b.vz < 0)) { b = ballSchritt(b, 8); zeit += 8; }
+  assert.ok(Math.abs(zeit - 682) < 20, `Flugzeit ${zeit} ms`);
+  assert.ok(Math.abs(400 - b.y - 311) < 12, `Wurfweite ${400 - b.y} px`);
+  assert.equal(b.x, 100);
+  const schnell = abwurf(0, 0, 30, -40);
+  assert.ok(Math.abs(Math.hypot(schnell.vx, schnell.vy) - 2.4 * 0.38) < 1e-9, "Fingertempo nicht begrenzt");
+  assert.deepEqual([abwurf(0, 0, 0, 0).vx, abwurf(0, 0, 0, 0).vy], [0, 0]);
+
+  // Landung: Öffnung, Rand, Tisch
+  const becher = [{ x: 0, y: 0, r: 30 }, { x: 200, y: 0, r: 30 }];
+  assert.equal(landung({ x: 205, y: 5 }, becher).becher, becher[1]);
+  assert.equal(landung({ x: 10, y: 0 }, becher).typ, "treffer");
+  assert.equal(landung({ x: 25, y: 0 }, becher).typ, "rand");
+  assert.equal(landung({ x: 100, y: 0 }, becher).typ, "tisch");
+
+  // Abprall: vom Tisch flacher weiter, vom Rand weg vom Becher, und nach wenigen Aufsetzern ist Ruhe
+  const kommtAn = { x: 25, y: 0, z: -1, vx: -0.3, vy: 0, vz: -0.75 };
+  const vomTisch = abprall(kommtAn, { typ: "tisch" });
+  assert.ok(vomTisch.vz > 0 && vomTisch.vz < 0.75 && vomTisch.vx > -0.3 && vomTisch.z === 0);
+  const vomRand = abprall(kommtAn, { typ: "rand", becher: becher[0] }, () => 0.5);
+  assert.ok(vomRand.vx > 0 && vomRand.vz > 0, "Vom Rand muss der Ball vom Becher weg springen");
+  let hoch = 0.75, aufsetzer = 0;
+  while (hoch >= 0.12) { hoch = abprall({ ...kommtAn, vz: -hoch }, { typ: "tisch" }).vz; aufsetzer++; }
+  assert.ok(aufsetzer <= 5, `Ball kommt nach ${aufsetzer} Aufsetzern nicht zur Ruhe`);
+}
+
+// Offline-Liste: Der Service Worker kennt genau die Dateien, die die Seite braucht
+{
+  const fs = require("node:fs"), path = require("node:path");
+  const liste = JSON.parse(fs.readFileSync(path.join(__dirname, "sw.js"), "utf8").match(/const DATEIEN = (\[[\s\S]*?\]);/)[1].replace(/,\s*\]$/, "]"));
+  const nurZumBauen = /^(\.git|\.nojekyll|README\.md|test\.js|sw\.js|qr-erzeugen\.swift|schrift\/OFL\.txt|\.DS_Store)/;
+  const vorhanden = fs.readdirSync(__dirname, { recursive: true, withFileTypes: true })
+    .filter(eintrag => eintrag.isFile())
+    .map(eintrag => path.relative(__dirname, path.join(eintrag.parentPath, eintrag.name)).split(path.sep).join("/"))
+    .filter(datei => !nurZumBauen.test(datei))
+    .map(datei => datei === "index.html" ? "./" : datei);
+  assert.deepEqual([...liste].sort(), vorhanden.sort(), "sw.js und die Dateien im Ordner passen nicht zusammen");
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "manifest.webmanifest"), "utf8"));
+  for (const icon of manifest.icons) assert.ok(liste.includes(icon.src), `Icon ${icon.src} fehlt offline`);
+}
+
 console.log("Alles in Ordnung.");
