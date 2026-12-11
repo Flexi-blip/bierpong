@@ -12,63 +12,74 @@
     font-weight: 100 900;
     font-stretch: 50% 150%;
   }
-  @page { size: A4; margin: 10mm; }
+  @page { size: A4; margin: 0; } /* Etiketten brauchen den ganzen Bogen, die Ränder stecken im Raster */
   :root {
     --tinte: #10241d;
-    --schnitt: .2mm dashed #8a9691;
     --rund: "Anybody", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
   }
   .s { --farbe: #f5b800; --auf: var(--tinte); }
   .t { --farbe: #d42b36; --auf: #fff; }
   .c { --farbe: #7a4bd6; --auf: #fff; }
   .k { --farbe: #1f4fd8; --auf: #fff; }
+  .x { --farbe: #1d6b52; --auf: #fff; } /* Geschenk- und Regel-Etikett */
 
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 10mm; background: #fff; color: var(--tinte); font: 4.2mm/1.45 system-ui, sans-serif; }
-  .hinweis { width: 180mm; max-width: 100%; margin: 0 auto 8mm; }
-  .hinweis h1 { font: 800 9mm/1.1 var(--rund); margin: 0 0 3mm; }
-  .hinweis p { margin: 0 0 3mm; }
-  .hinweis button { padding: 3mm 7mm; border: 0; border-radius: 99mm; background: #ff8c1a; color: var(--tinte); font: 800 4.5mm/1.2 var(--rund); cursor: pointer; }
-  .hinweis a { color: inherit; margin-left: 4mm; }
+  body { margin: 0; background: #e6eae8; color: var(--tinte); font: 1rem/1.5 system-ui, sans-serif; }
 
-  /* Seite 1: 20 Sticker, 45 × 52 mm, an den gestrichelten Linien ausschneiden */
-  .bogen { display: grid; grid-template-columns: repeat(4, 45mm); grid-auto-rows: 52mm; width: 180mm; margin: 0 auto; }
-  .sticker { padding: 1.5mm; outline: var(--schnitt); outline-offset: -.1mm; break-inside: avoid; }
-  .sticker div {
-    height: 100%;
+  .hinweis { max-width: 210mm; margin: 0 auto; padding: 1.5rem 1rem .5rem; }
+  .hinweis h1 { font: 800 2rem/1.1 var(--rund); margin: 0 0 .75rem; }
+  .hinweis ol { margin: 0 0 1rem; padding-left: 1.25rem; }
+  .hinweis li { margin-bottom: .35rem; }
+  .regler { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: end; margin-bottom: 1rem; }
+  .regler label { display: grid; gap: .2rem; font-weight: 600; }
+  .regler label.zeile { display: flex; align-items: center; gap: .5rem; }
+  .regler select, .regler input[type="number"] { font: inherit; padding: .4rem .5rem; border: 2px solid var(--tinte); border-radius: .5rem; background: #fff; color: inherit; }
+  .regler input[type="number"] { width: 5.5rem; }
+  .regler input[type="checkbox"] { width: 1.2rem; height: 1.2rem; }
+  .hinweis button { padding: .7rem 1.6rem; border: 0; border-radius: 99rem; background: #ff8c1a; color: var(--tinte); font: 800 1.1rem/1.2 var(--rund); cursor: pointer; }
+  .hinweis a { margin-left: 1rem; color: inherit; }
+
+  /* Ein Bogen ist genau A4. Das Raster sitzt auf den Millimeter dort, wo die Etiketten ausgestanzt sind. */
+  #boegen { overflow-x: auto; padding-bottom: 1rem; }
+  .blatt { position: relative; width: 210mm; height: 297mm; margin: 6mm auto; overflow: hidden; background: #fff; box-shadow: 0 2mm 6mm rgb(0 0 0 / .2); }
+  .raster {
+    position: absolute;
+    left: calc(var(--links) + var(--dx));
+    top: calc(var(--oben) + var(--dy));
     display: grid;
-    grid-template-rows: auto 1fr;
-    justify-items: center;
-    align-items: center;
-    overflow: hidden;
-    border: 2.5mm solid var(--farbe); /* der Rand druckt auch, wenn der Drucker Hintergründe weglässt */
-    border-radius: 3mm;
+    grid-template-columns: repeat(var(--spalten), var(--b));
+    grid-auto-rows: var(--h);
   }
-  .sticker b {
-    width: 100%;
-    padding: 0 0 1.2mm;
+  /* Die äußeren Etiketten reichen bis zur Blattkante, und dort druckt kein Drucker: deshalb seitlich 3,5 mm Abstand. */
+  .etikett { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1mm; padding: 1mm 3.5mm; overflow: hidden; }
+  .linien .etikett { outline: .2mm dashed #8a9691; outline-offset: -.1mm; }
+  .etikett img { display: block; width: var(--qr); height: var(--qr); }
+  .feld {
+    align-self: stretch;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: .6mm;
+    margin: .5mm .5mm .5mm 0;
+    overflow: hidden;
+    border: 1.2mm solid var(--farbe); /* der Rand druckt auch, wenn der Drucker Hintergründe weglässt */
+    border-radius: 3mm;
     background: var(--farbe);
     color: var(--auf);
-    font: 800 4mm/1.3 var(--rund);
-    font-stretch: 90%; /* etwas schmaler, damit „Königsbecher“ sicher in die Zeile passt */
     text-align: center;
-    white-space: nowrap;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .sticker img { display: block; width: 34mm; height: 34mm; }
-
-  /* Seite 2: Tischaufsteller und Geschenkkarte */
-  .extra { display: grid; grid-template-columns: repeat(2, 85mm); gap: 10mm; width: 180mm; margin: 10mm auto 0; break-before: page; }
-  .extra section { padding: 8mm 6mm; border: var(--schnitt); text-align: center; }
-  .extra h2 { font: 800 9mm/1.1 var(--rund); margin: 0 0 3mm; }
-  .extra img { display: block; width: 60mm; height: 60mm; margin: 0 auto 2mm; }
-  .extra p { margin: 0; font-size: 4.6mm; }
+  .feld span { font-size: 11mm; line-height: 1.1; }
+  .feld b { font: 800 3.9mm/1.1 var(--rund); font-stretch: 75%; white-space: nowrap; }
+  .feld small { font: 600 2.7mm/1.15 system-ui, sans-serif; }
 
   @media print {
-    body { padding: 0; }
+    body { background: none; }
     .hinweis { display: none; }
-    .extra { margin-top: 0; }
+    #boegen { overflow: visible; padding: 0; }
+    .blatt { margin: 0; box-shadow: none; break-after: page; }
+    .blatt:last-child { break-after: auto; }
   }
 </style>
 </head>
@@ -76,38 +87,81 @@
 
 <header class="hinweis">
   <h1>Sticker drucken</h1>
-  <p>Druck diese Seite auf A4 in Originalgröße (100 %, nicht „an Seite anpassen“). Seite 1 enthält die 20 Becher-Sticker für beide Tischseiten, Seite 2 den Tischaufsteller und die Geschenkkarte.</p>
-  <p>Becher werden nass: Nimm wasserfestes Etikettenpapier oder kleb die ausgeschnittenen Sticker mit klarem Klebeband auf. Mach vor dem ersten Spiel einen Probescan an einem echten Becher.</p>
+  <ol>
+    <li>Wähl das Format deiner Etikettenbögen. Es steht auf der Packung: Breite × Höhe und die Anzahl pro Blatt.</li>
+    <li>Mach zuerst einen Probedruck mit Hilfslinien auf normalem Papier und halte ihn mit einem Etikettenbogen gegen das Licht. Sitzt alles etwas daneben, gleichst du das mit „Verschieben“ aus.</li>
+    <li>Im Druckdialog: Größe 100 %, Ränder „Keine“, Kopf- und Fußzeilen aus.</li>
+    <li>Becher werden nass. Kleb klares Klebeband über die Sticker, wenn die Etiketten nicht wasserfest sind.</li>
+  </ol>
+  <div class="regler">
+    <label>Format der Etiketten <select id="format"></select></label>
+    <label>Nach rechts verschieben (mm) <input id="dx" type="number" step="0.5" min="-10" max="10" value="0"></label>
+    <label>Nach unten verschieben (mm) <input id="dy" type="number" step="0.5" min="-10" max="10" value="0"></label>
+    <label class="zeile"><input id="linien" type="checkbox"> Hilfslinien mitdrucken</label>
+  </div>
+  <p id="inhalt"></p>
   <button id="drucken" type="button">Jetzt drucken</button>
   <a href="./">Regeln ansehen</a>
 </header>
 
-<div id="bogen" class="bogen"></div>
-
-<div class="extra">
-  <section>
-    <h2>Davids Bierpong</h2>
-    <img src="qr/start.svg" alt="QR-Code zur Startseite">
-    <p>Regeln und Turnierplan</p>
-  </section>
-  <section>
-    <h2>Für David</h2>
-    <img src="qr/david.svg" alt="QR-Code zur Widmung">
-    <p>Scannen und auspacken</p>
-  </section>
-</div>
+<div id="boegen"></div>
 
 <script src="karten.js"></script>
 <script>
-  const bogen = document.getElementById("bogen");
-  for (const [k, sorte] of Object.entries(KATEGORIEN)) {
-    const anzahl = 2 * (AUFBAU.join("").split(k).length - 1); // beide Tischseiten
-    for (let i = 0; i < anzahl; i++) {
-      bogen.insertAdjacentHTML("beforeend",
-        `<div class="sticker ${k}"><div><b>${sorte.symbol} ${sorte.name}</b><img src="qr/${k}.svg" alt="QR-Code ${sorte.name}"></div></div>`);
-    }
+  // Maße in Millimetern. „oben“ und „links“ sind die Ränder des Bogens bis zum ersten Etikett.
+  const FORMATE = {
+    "70x38.1": { name: "70 × 38,1 mm, 21 pro Blatt", spalten: 3, zeilen: 7, b: 70, h: 38.1, oben: 15.15, links: 0 },
+    "70x37": { name: "70 × 37 mm, 24 pro Blatt", spalten: 3, zeilen: 8, b: 70, h: 37, oben: 0.5, links: 0 },
+    "70x36": { name: "70 × 36 mm, 24 pro Blatt", spalten: 3, zeilen: 8, b: 70, h: 36, oben: 4.5, links: 0 },
+    "70x41": { name: "70 × 41 mm, 21 pro Blatt", spalten: 3, zeilen: 7, b: 70, h: 41, oben: 5, links: 0 },
+    "70x42.3": { name: "70 × 42,3 mm, 21 pro Blatt", spalten: 3, zeilen: 7, b: 70, h: 42.3, oben: 0.45, links: 0 },
+  };
+  const $ = id => document.getElementById(id);
+  // Die Einstellungen merkt sich der Browser, damit der zweite Druck genauso sitzt wie der erste.
+  const lies = () => { try { return JSON.parse(localStorage.getItem("bierpong-druck")) ?? {}; } catch { return {}; } };
+  const merke = wert => { try { localStorage.setItem("bierpong-druck", JSON.stringify(wert)); } catch {} };
+  const zahl = (wert, grenze) => Math.min(Math.max(Number(wert) || 0, -grenze), grenze);
+
+  const gemerkt = lies();
+  for (const [id, format] of Object.entries(FORMATE)) $("format").add(new Option(format.name, id));
+  $("format").value = Object.hasOwn(FORMATE, gemerkt.format) ? gemerkt.format : "70x38.1";
+  $("dx").value = zahl(gemerkt.dx, 10);
+  $("dy").value = zahl(gemerkt.dy, 10);
+  $("linien").checked = gemerkt.linien === true;
+
+  function etikett(art) {
+    const sorte = KATEGORIEN[art];
+    const [klasse, bild, symbol, titel, unter] = sorte ? [art, art, sorte.symbol, sorte.name, ""]
+      : art === "david" ? ["x", "david", "🎁", "Für David", "Scannen und auspacken"]
+      : ["x", "start", "🏓", "Regeln", "und Turnierplan"];
+    return `<div class="etikett ${klasse}"><img src="qr/${bild}.svg" alt="QR-Code ${titel}"><div class="feld"><span>${symbol}</span><b>${titel}</b>${unter && `<small>${unter}</small>`}</div></div>`;
   }
-  document.getElementById("drucken").onclick = () => print();
+
+  function aufbauen() {
+    const format = FORMATE[$("format").value], proBlatt = format.spalten * format.zeilen;
+    const dx = zahl($("dx").value, 10), dy = zahl($("dy").value, 10);
+    merke({ format: $("format").value, dx, dy, linien: $("linien").checked });
+
+    const sorten = Object.keys(KATEGORIEN);
+    const becher = sorten.flatMap(k => Array(2 * (AUFBAU.join("").split(k).length - 1)).fill(k)); // beide Tischseiten
+    const liste = [...becher, "david", "start"];
+    const ersatz = (proBlatt - liste.length % proBlatt) % proBlatt; // der Rest des letzten Bogens wird Ersatz
+    for (let i = 0; i < ersatz; i++) liste.push(sorten[i % sorten.length]);
+
+    const stil = document.documentElement.style;
+    for (const [name, wert] of Object.entries({ spalten: format.spalten, b: format.b + "mm", h: format.h + "mm", oben: format.oben + "mm", links: format.links + "mm", dx: dx + "mm", dy: dy + "mm", qr: Math.min(format.h - 2, 34) + "mm" })) stil.setProperty("--" + name, wert);
+    $("boegen").className = $("linien").checked ? "linien" : "";
+    $("boegen").replaceChildren();
+    for (let i = 0; i < liste.length; i += proBlatt) {
+      $("boegen").insertAdjacentHTML("beforeend", `<section class="blatt"><div class="raster">${liste.slice(i, i + proBlatt).map(etikett).join("")}</div></section>`);
+    }
+    const blaetter = liste.length / proBlatt;
+    $("inhalt").textContent = `${blaetter === 1 ? "Ein Blatt" : blaetter + " Blätter"}: ${becher.length} Becher-Sticker für beide Tischseiten, die Geschenkkarte für David, ein Regel-Sticker für den Tisch${ersatz ? ` und ${ersatz} Ersatz-Sticker` : ""}. Die ersten ${Math.min(proBlatt, liste.length)} Etiketten stehen auf Blatt 1.`;
+  }
+
+  for (const id of ["format", "dx", "dy", "linien"]) $(id).addEventListener("change", aufbauen);
+  $("drucken").onclick = () => print();
+  aufbauen();
 </script>
 </body>
 </html>

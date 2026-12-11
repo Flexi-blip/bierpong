@@ -13,7 +13,7 @@ Spielen: https://flexi-blip.github.io/bierpong/
 | `stil.css` | Das ganze Aussehen |
 | `app.js` | Oberfläche: Ballwurf, Kartenziehen, Turnierplan, Töne |
 | `logik.js`, `test.js` | Rechenregeln (Kartenstapel, Turnierbaum, Ballflug) und ihr Selbsttest |
-| `druck.html` | Sticker, Tischaufsteller und Geschenkkarte zum Ausdrucken |
+| `druck.html` | Sticker für Etikettenbögen: Becher, Regeln und Geschenkkarte |
 | `qr/`, `qr-erzeugen.swift` | Die sechs QR-Codes und das Skript, das sie erzeugt (nur auf dem Mac) |
 | `sw.js`, `manifest.webmanifest`, `icon*` | Offline-Speicher und App-Symbol |
 | `schrift/` | Die Schrift Anybody mit ihrer freien Lizenz |
@@ -30,7 +30,15 @@ Beim ersten Aufruf speichert das Handy die ganze Seite. Danach läuft das Spiel 
 
 ## Sticker drucken
 
-`druck.html` im Browser öffnen und auf A4 in Originalgröße drucken. Seite 1 enthält 20 Becher-Sticker für beide Tischseiten, Seite 2 den Tischaufsteller und die Geschenkkarte. Becher werden nass, deshalb wasserfestes Etikettenpapier nehmen oder die Sticker mit klarem Klebeband überkleben.
+`druck.html` ist auf selbstklebende A4-Etikettenbögen ausgelegt, voreingestellt auf 70 × 38,1 mm mit 21 Etiketten pro Blatt. Andere Formate mit 70 mm Breite stehen in der Auswahl; ein neues Format ist eine Zeile in `FORMATE` in `druck.html`.
+
+Blatt 1 enthält 20 Becher-Sticker für beide Tischseiten und die Geschenkkarte für David, Blatt 2 den Regel-Sticker für den Tisch und Ersatz-Sticker.
+
+1. Probedruck mit Hilfslinien auf normalem Papier machen und mit einem Etikettenbogen gegen das Licht halten.
+2. Sitzt der Druck daneben, mit „Verschieben“ in Millimetern ausgleichen. Der Browser merkt sich die Einstellung.
+3. Im Druckdialog Größe 100 %, Ränder „Keine“ und Kopf- und Fußzeilen aus wählen.
+
+Becher werden nass, deshalb die Sticker mit klarem Klebeband überkleben, wenn die Etiketten nicht wasserfest sind.
 
 ## Die Adresse darf sich nicht ändern
 
