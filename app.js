@@ -23,6 +23,13 @@ function lobbySetzen(code) {
   try { LOBBY_DATEN.forEach(key => localStorage.removeItem(key)); } catch {}
   merke("bierpong-lobby", lobby = code);
 }
+// Eine neue Lobby aufmachen: Wer das tut, leitet sie und sieht nach dem Laden den Code zum Weitergeben.
+function lobbyAufmachen() {
+  try { sessionStorage.setItem("bierpong-einladen", "1"); } catch {}
+  const code = neueLobby(() => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32);
+  merke("bierpong-leiter", code);
+  lobbySetzen(code);
+}
 // Ein fremder Link oder Sticker darf Teams und Wettkonten dieser Lobby nicht ungefragt löschen.
 const lobbyAnnehmen = code => !lobby || code === lobby || confirm(`In die Lobby ${code} wechseln? Teams, Turnier und Wetten der jetzigen Lobby sind dann auf diesem Handy weg.`);
 // Ein Link mit ?l=… tritt bei: der Code zum Weitergeben und jeder Sticker. Danach verschwindet er aus der Adresse.
@@ -288,12 +295,7 @@ function lobbyStarten() {
     $("lo-fehler").textContent = code ? "" : "Den Code gibt es so nicht. Er hat sechs Zeichen.";
     if (code) beitreten(code);
   };
-  $("lo-neu").onclick = () => {
-    try { sessionStorage.setItem("bierpong-einladen", "1"); } catch {}
-    const code = neueLobby(() => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32);
-    merke("bierpong-leiter", code); // wer die Lobby aufmacht, leitet sie
-    beitreten(code);
-  };
+  $("lo-neu").onclick = () => { lobbyAufmachen(); location.reload(); }; // dieselbe Adresse noch einmal, jetzt mit Lobby
   document.title = "Lobby – Davids Bierpong";
   zeige("lobby");
 }
@@ -1273,6 +1275,11 @@ function spielleiterStarten() {
     $("l-wetten-neu").disabled = beschaeftigt;
   }
   // Punkte, Serien und offene Wetten auf allen Handys auf null. Jedes Handy leert seine Konten, sobald es die Meldung liest.
+  $("l-lobby-neu").onclick = () => {
+    if (!confirm("Neue Lobby erstellen? Teams, Turnier und Wetten der jetzigen Lobby sind dann auf diesem Handy weg.")) return;
+    lobbyAufmachen();
+    location.href = "./";
+  };
   $("l-wetten-neu").onclick = async () => {
     if (!confirm("Punkte und offene Wetten für alle auf null setzen?")) return;
     const status = $("l-wetten-status");

@@ -100,6 +100,8 @@ Der Härtegrad gilt für alle Handys: entspannt (halbe Schlücke), normal oder e
 
 Auf derselben Seite leert „Wetten zurücksetzen“ das Wettbüro: Punkte, Serien, offene Wetten und die Wettkönig-Tabelle stehen dann auf allen Handys auf null, die Namen bleiben. Jedes Handy leert seine Konten, sobald es die Meldung liest, und nur einmal pro Meldung. Teams und Turnierplan bleiben unberührt.
 
+„Lobby erstellen“ unter „Neue Lobby“ macht nach einer Rückfrage eine neue Lobby auf und zeigt ihren Code. Das Handy leitet dann die neue. Die alte bleibt bestehen, und gedruckte Sticker gehören weiter zu ihr.
+
 Der Härtegrad liegt bei einem eigenen Nachrichtendienst (ntfy auf einem eigenen Server) auf dem Runden-Kanal der Lobby (`kanal("runde")` in `app.js`). Jede Karte liest ihn beim Öffnen. Ist der Dienst nicht erreichbar, gilt der zuletzt bekannte Stand, und gibt es ihn einmal nicht mehr, bleibt alles auf normal.
 
 ## Teams und Turnierplan
