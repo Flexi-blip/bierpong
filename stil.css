@@ -292,6 +292,10 @@ html.zieht::view-transition-new(karte) { animation: austeilen .42s .1s cubic-bez
 @keyframes wegwerfen { to { translate: -125% -12%; rotate: -28deg; opacity: 0; } }
 @keyframes austeilen { from { translate: 2% 5%; rotate: 5deg; scale: .93; opacity: 0; } }
 ::view-transition-group(*) { animation-duration: .38s; }
+/* Die Leiste steht beim Seitenwechsel still: Ihr neues Bild gilt sofort, nichts wird überblendet oder verschoben. */
+::view-transition-group(leiste), ::view-transition-new(leiste) { animation: none; }
+::view-transition-new(leiste) { mix-blend-mode: normal; }
+::view-transition-old(leiste) { display: none; }
 
 /* ---------- Turnierplan ---------- */
 label { display: block; margin-bottom: .5rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; }
