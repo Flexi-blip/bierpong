@@ -229,14 +229,6 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 
 // ---------- Leiste: auf jeder Seite dieselbe ----------
 $("scan").onclick = scannerOeffnen;
-// Nur die installierte iPhone-App: Streifen messen, den iOS unten zeitweise nicht zeichnet (siehe stil.css).
-if (navigator.standalone) {
-  const messen = () => document.documentElement.style.setProperty("--fehlt", fehlenderStreifen(screen.height, document.querySelector(".leiste").getBoundingClientRect().bottom, matchMedia("(orientation: portrait)").matches) + "px");
-  messen();
-  addEventListener("resize", messen);
-  visualViewport?.addEventListener("resize", messen);
-  addEventListener("focusout", () => setTimeout(messen, 300)); // nach der Tastatur
-}
 {
   const reiter = ["teams", "turnier", "wetten"].includes(seite) ? "?p=" + seite : seite === "spielleiter" || seite === "david" ? null : "./";
   document.querySelector(`.leiste a[href="${reiter}"]`)?.setAttribute("aria-current", "page");
@@ -560,9 +552,7 @@ function turnierStarten() {
   });
 
   // Der Plan liegt oft offen auf dem Tisch: Bildschirm anlassen, solange die Seite sichtbar ist.
-  // shortcut: nicht in der installierten iPhone-App. Dort saß die Leiste nur auf dieser Seite zu hoch, und nur diese Seite
-  // hält den Bildschirm an (Verdacht, ungeprüft). Wieder für alle einschalten, wenn die Leiste dort auch ohne zu hoch sitzt.
-  const wachBleiben = () => !navigator.standalone && navigator.wakeLock?.request("screen").catch(() => {});
+  const wachBleiben = () => navigator.wakeLock?.request("screen").catch(() => {});
   wachBleiben();
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && wachBleiben());
 

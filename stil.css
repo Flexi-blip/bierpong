@@ -23,8 +23,8 @@
   --linie: 3px solid var(--weiss);
   --becher: clamp(3.5rem, 19vw, 4.5rem);
   --leiste: 3.75rem;      /* Höhe der Leiste am unteren Rand */
-  --rand-unten: max(0px, env(safe-area-inset-bottom) - var(--fehlt, 0px)); /* Abstand der Leiste zum unteren Rand; --fehlt misst app.js */
-  --unten: calc(var(--leiste) + 2.25rem + var(--rand-unten)); /* so viel hält jede Seite unten frei */
+  --unten: calc(var(--leiste) + 2.25rem + env(safe-area-inset-bottom)); /* so viel hält jede Seite unten frei */
+  --hoch: 100dvh;         /* Höhe des Bildschirms; die installierte iPhone-App rechnet anders, siehe bei .leiste */
 }
 /* Kategoriefarben: --farbe ist die Fläche, --auf die Schrift darauf */
 .s { --farbe: #f5b800; --auf: var(--tinte); }
@@ -42,7 +42,7 @@ body {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
-  min-height: 100dvh;
+  min-height: var(--hoch);
   overflow-x: clip; /* der Ball darf über den Rand fliegen, ohne dass die Seite quer scrollt */
   background: var(--boden);
   color: var(--weiss);
@@ -101,16 +101,19 @@ input, textarea, select { -webkit-user-select: text; user-select: text; }
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: end;
-  padding: 0 max(.25rem, env(safe-area-inset-right), 50% - 16rem) var(--rand-unten) max(.25rem, env(safe-area-inset-left), 50% - 16rem);
+  padding: 0 max(.25rem, env(safe-area-inset-right), 50% - 16rem) env(safe-area-inset-bottom) max(.25rem, env(safe-area-inset-left), 50% - 16rem);
   border-top: var(--linie);
   background: var(--boden);
   color: var(--weiss);
   view-transition-name: leiste;
 }
-/* iOS als installierte App zeichnet zeitweise unten einen Streifen in Höhe der Statusleiste nicht und zeigt dort nur die
-   Hintergrundfarbe der Seite (WebKit-Fehler 254868 und 237961). Hinschieben lässt sich dorthin nichts. Deshalb bekommt
-   der Streifen die Farbe der Leiste, und die Leiste spart sich dann ihren eigenen Abstand zum Rand (--fehlt aus app.js). */
-html { background: var(--boden); }
+/* Installierte App auf dem iPhone: dvh und der untere Rand sind dort um die Statusleiste zu klein (WebKit-Fehler 254868
+   und 237961), und unterhalb vom Ende der Seite zeichnet iOS nichts. vh stimmt. Deshalb ist dort jede Seite mindestens
+   100vh hoch, und die Leiste hängt an 100vh statt am unteren Rand. */
+@media (display-mode: standalone) { @supports (-webkit-touch-callout: none) {
+  :root { --hoch: 100vh; }
+  .leiste { inset: 100vh 0 auto; translate: 0 -100%; }
+} }
 .leiste a {
   display: grid;
   justify-items: center;
@@ -236,7 +239,7 @@ body:is(.s, .t, .c, .k) {
   color: var(--auf);
 }
 /* minmax(0, …): Die Karte bleibt so breit wie der Bildschirm, auch wenn ein Titel breiter sein möchte */
-#karte { min-height: calc(100dvh - max(.75rem, env(safe-area-inset-top)) - var(--unten)); display: grid; grid-template: 1fr auto / minmax(0, 1fr); gap: 1.75rem; padding: .5rem .5rem 0; }
+#karte { min-height: calc(var(--hoch) - max(.75rem, env(safe-area-inset-top)) - var(--unten)); display: grid; grid-template: 1fr auto / minmax(0, 1fr); gap: 1.75rem; padding: .5rem .5rem 0; }
 .stapel { position: relative; align-self: center; margin: 1rem .25rem; }
 .stapel i { /* die nächsten Karten im Stapel, mit Rückseite */
   position: absolute;
