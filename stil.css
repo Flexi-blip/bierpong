@@ -416,7 +416,9 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .spielkarte.zu { border: var(--linie); background: repeating-linear-gradient(45deg, var(--platte-tief) 0 .35rem, var(--licht) .35rem .7rem); }
 #b-tisch h3 { margin-bottom: .5rem; }
 /* Startseite: Nach dem Mischen hüpfen die Becher kurz */
-#mischen { width: auto; margin-bottom: .25rem; padding: .7rem 1.1rem; font-size: 1rem; } /* klein gehalten: Das Dreieck ist die Hauptsache */
+/* klein gehalten: Das Dreieck ist die Hauptsache */
+.pillen { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .25rem; }
+.pillen .knopf { width: auto; margin: 0; padding: .7rem 1.1rem; font-size: 1rem; }
 .becher.gemischt { animation: platsch .4s; }
 @media (prefers-reduced-motion: reduce) { .rad { transition: none; } }
 .ergebnis, .wettliste, .rang { margin: 0 0 1rem; padding: 0; list-style: none; }
@@ -441,6 +443,13 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .sucher::after { content: ""; position: absolute; inset: 14%; border: 3px solid var(--weiss); border-radius: 1rem; } /* hier hinein gehört der Code */
 .scanner .reihe { justify-content: center; gap: .6rem; margin-bottom: 1.25rem; }
 .scanner .becher { --becher: 3.25rem; }
+/* Der Lobby-Code zum Weitergeben: groß genug, um ihn über den Tisch zu scannen */
+.qr { margin-bottom: 1rem; }
+.qr svg { display: block; width: 100%; height: auto; border-radius: .75rem; }
+#e-code { letter-spacing: .08em; }
+#einladen form { margin-bottom: .5rem; }
+#lo-form { margin-top: 1.25rem; }
+#lo-code { text-transform: uppercase; letter-spacing: .12em; }
 
 /* ---------- Widmung: ein Ball fällt auf die Platte ---------- */
 .gruss-ball {

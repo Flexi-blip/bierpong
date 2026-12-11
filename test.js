@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU, TEAMNAMEN } = require("./karten.js");
-const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
+const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -472,11 +472,38 @@ assert.equal(sieger({ ...t, tipps: { ...t.tipps, "1-0": "Z" } }, 1, 0), null, "U
   assert.ok(aufsetzer <= 5, `Ball kommt nach ${aufsetzer} Aufsetzern nicht zur Ruhe`);
 }
 
+// Lobby: Der Code ist sechs Zeichen lang, ohne verwechselbare Zeichen, und kommt aus Links mit ?l=
+{
+  assert.equal(LOBBY_ZEICHEN.length, 31);
+  for (const verwechselbar of "0O1IL") assert.ok(!LOBBY_ZEICHEN.includes(verwechselbar), verwechselbar + " gehört nicht in einen Lobby-Code");
+  assert.equal(gueltigeLobby("K7M2QP"), "K7M2QP");
+  assert.equal(gueltigeLobby(" k7m2qp "), "K7M2QP", "Klein getippt und mit Leerzeichen gilt auch");
+  for (const kaputt of ["", "K7M2Q", "K7M2QPX", "K7M2Q0", "K7M2QO", "K7M2Q1", "K7M-QP", "K7M2QÄ", null, undefined, 123456, ["K7M2QP"]]) assert.equal(gueltigeLobby(kaputt), "", `Lobby ${JSON.stringify(kaputt)}`);
+  let i = 0;
+  assert.equal(neueLobby(() => [0, 0.5, 0.999999, 0.1, 0.2, 0.3][i++]), "AS9DGK");
+  for (let n = 0; n < 200; n++) { const code = neueLobby(); assert.equal(gueltigeLobby(code), code); }
+  assert.equal(lobbyAusCode("https://davidpong.de/?l=K7M2QP"), "K7M2QP");
+  assert.equal(lobbyAusCode("https://davidpong.de/?k=s&l=k7m2qp"), "K7M2QP", "Becher-Sticker tragen die Lobby mit");
+  assert.equal(kategorieAusCode("https://davidpong.de/?k=s&l=K7M2QP", KATEGORIEN), "s");
+  for (const ohne of ["https://davidpong.de/", "https://davidpong.de/?k=s", "https://davidpong.de/?l=zu-kurz", "javascript:alert(1)//?l=K7M2QP", "K7M2QP", ""]) assert.equal(lobbyAusCode(ohne), "", `Lobby aus ${ohne}`);
+
+  // Der erzeugte QR-Code wird mit dem Leser der Seite wieder gelesen: Was die Seite druckt, muss ein Handy lesen können
+  const qrcode = require("./fremd/qrcode.js"), jsQR = require("./fremd/jsqr.js");
+  for (const [adresse, korrektur] of [["https://davidpong.de/?l=K7M2QP", "M"], ["https://davidpong.de/?k=s&l=K7M2QP", "Q"], ["https://davidpong.de/?p=spielleiter&l=K7M2QP", "Q"]]) {
+    const svg = qrBild(adresse, qrcode, korrektur), n = Number(svg.match(/viewBox="0 0 (\d+) \1"/)[1]), px = 4;
+    const bild = new Uint8ClampedArray(n * px * n * px * 4).fill(255);
+    for (const [, x, y] of svg.matchAll(/M(\d+) (\d+)h1v1h-1z/g))
+      for (let dy = 0; dy < px; dy++) for (let dx = 0; dx < px; dx++) bild.set([0, 0, 0, 255], ((y * px + dy) * n * px + x * px + dx) * 4);
+    assert.equal(jsQR(bild, n * px, n * px)?.data, adresse, "QR-Code liest sich nicht zurück: " + adresse);
+    assert.ok(n <= 41, `QR-Code für ${adresse} ist mit ${n} Modulen zu fein für einen Becher-Sticker`);
+  }
+}
+
 // Offline-Liste: Der Service Worker kennt genau die Dateien, die die Seite braucht
 {
   const fs = require("node:fs"), path = require("node:path");
   const liste = JSON.parse(fs.readFileSync(path.join(__dirname, "sw.js"), "utf8").match(/const DATEIEN = (\[[\s\S]*?\]);/)[1].replace(/,\s*\]$/, "]"));
-  const nurZumBauen = /^(\.git|\.nojekyll|README\.md|test\.js|sw\.js|qr-erzeugen\.swift|schrift\/OFL\.txt|fremd\/jsqr-LICENSE\.txt|\.DS_Store|server\/)/;
+  const nurZumBauen = /^(\.git|\.nojekyll|README\.md|test\.js|sw\.js|schrift\/OFL\.txt|fremd\/jsqr-LICENSE\.txt|\.DS_Store|server\/)/;
   const vorhanden = fs.readdirSync(__dirname, { recursive: true, withFileTypes: true })
     .filter(eintrag => eintrag.isFile())
     .map(eintrag => path.relative(__dirname, path.join(eintrag.parentPath, eintrag.name)).split(path.sep).join("/"))

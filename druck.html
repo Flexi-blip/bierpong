@@ -36,8 +36,9 @@
   .regler { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: end; margin-bottom: 1rem; }
   .regler label { display: grid; gap: .2rem; font-weight: 600; }
   .regler label.zeile { display: flex; align-items: center; gap: .5rem; }
-  .regler select, .regler input[type="number"] { font: inherit; padding: .4rem .5rem; border: 2px solid var(--tinte); border-radius: .5rem; background: #fff; color: inherit; }
+  .regler select, .regler input[type="number"], #lobby { font: inherit; padding: .4rem .5rem; border: 2px solid var(--tinte); border-radius: .5rem; background: #fff; color: inherit; }
   .regler input[type="number"] { width: 5.5rem; }
+  #lobby { width: 7rem; text-transform: uppercase; letter-spacing: .1em; }
   .regler input[type="checkbox"] { width: 1.2rem; height: 1.2rem; }
   .hinweis button { padding: .7rem 1.6rem; border: 0; border-radius: 99rem; background: #ff8c1a; color: var(--tinte); font: 800 1.1rem/1.2 var(--rund); cursor: pointer; }
   .hinweis a { margin-left: 1rem; color: inherit; }
@@ -56,7 +57,7 @@
   /* Die äußeren Etiketten reichen bis zur Blattkante, und dort druckt kein Drucker: deshalb seitlich 3,5 mm Abstand. */
   .etikett { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1mm; padding: 1mm 3.5mm; overflow: hidden; }
   .linien .etikett { outline: .2mm dashed #8a9691; outline-offset: -.1mm; }
-  .etikett img { display: block; width: var(--qr); height: var(--qr); }
+  .etikett svg { display: block; width: var(--qr); height: var(--qr); }
   .feld {
     align-self: stretch;
     display: grid;
@@ -91,12 +92,14 @@
 <header class="hinweis">
   <h1>Sticker drucken</h1>
   <ol>
+    <li>Alle Sticker gehören zu einer Lobby. Wer einen scannt, spielt dort mit.</li>
     <li>Das Format steht auf der Packung der Etiketten.</li>
     <li>Erst mit Hilfslinien auf normalem Papier drucken und gegen einen Etikettenbogen halten. Sitzt es schief, mit „Verschieben“ ausgleichen.</li>
     <li>Im Druckdialog: Größe 100 %, Ränder „Keine“, Kopf- und Fußzeilen aus.</li>
     <li>Etiketten nicht wasserfest? Klares Klebeband drüber.</li>
   </ol>
   <div class="regler">
+    <label>Lobby-Code <input id="lobby" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
     <label>Format der Etiketten <select id="format"></select></label>
     <label>Nach rechts verschieben (mm) <input id="dx" type="number" step="0.5" min="-10" max="10" value="0"></label>
     <label>Nach unten verschieben (mm) <input id="dy" type="number" step="0.5" min="-10" max="10" value="0"></label>
@@ -110,6 +113,8 @@
 <div id="boegen"></div>
 
 <script src="karten.js"></script>
+<script src="logik.js"></script>
+<script src="fremd/qrcode.js"></script>
 <script>
   // Maße in Millimetern. „oben“ und „links“ sind die Ränder des Bogens bis zum ersten Etikett.
   const FORMATE = {
@@ -132,13 +137,25 @@
   $("dy").value = zahl(gemerkt.dy, 10);
   $("linien").checked = gemerkt.linien === true;
 
+  // Jeder Sticker trägt die Lobby in seinem Code. Hat dieser Browser noch keine, macht die Druckseite eine auf.
+  const BASIS = "https://davidpong.de/";
+  let lobby = "";
+  try { lobby = gueltigeLobby(JSON.parse(localStorage.getItem("bierpong-lobby"))); } catch {}
+  if (!lobby) {
+    lobby = neueLobby(() => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32);
+    try { localStorage.setItem("bierpong-lobby", JSON.stringify(lobby)); } catch {}
+  }
+  $("lobby").value = lobby;
+  const adresse = art => BASIS + ({ david: "?p=david&", leiter: "?p=spielleiter&", start: "?" }[art] ?? `?k=${art}&`) + "l=" + lobby;
+
   function etikett(art) {
     const sorte = KATEGORIEN[art];
     const [klasse, bild, symbol, titel, unter] = sorte ? [art, art, sorte.symbol, sorte.name, ""]
       : art === "david" ? ["x", "david", "🎁", "Für David", "Scannen und auspacken"]
       : art === "leiter" ? ["x", "leiter", "🎩", "Spielleiter", "Härtegrad einstellen"]
-      : ["x", "start", "🏓", "Regeln", "und Turnierplan"];
-    return `<div class="etikett ${klasse}"><img src="qr/${bild}.svg" alt="QR-Code ${titel}"><div class="feld"><span>${symbol}</span><b>${titel}</b>${unter && `<small>${unter}</small>`}</div></div>`;
+      : ["x", "start", "🏓", "Mitspielen", "Lobby " + lobby];
+    const qr = qrBild(adresse(bild), qrcode).replace("<svg ", `<svg role="img" aria-label="QR-Code ${titel}" `);
+    return `<div class="etikett ${klasse}">${qr}<div class="feld"><span>${symbol}</span><b>${titel}</b>${unter && `<small>${unter}</small>`}</div></div>`;
   }
 
   function aufbauen() {
@@ -160,10 +177,12 @@
       $("boegen").insertAdjacentHTML("beforeend", `<section class="blatt"><div class="raster">${liste.slice(i, i + proBlatt).map(etikett).join("")}</div></section>`);
     }
     const blaetter = liste.length / proBlatt;
-    $("inhalt").textContent = `${blaetter === 1 ? "Ein Blatt" : blaetter + " Blätter"}: ${becher.length} Becher-Sticker, Geschenkkarte, Regeln, Spielleiter${ersatz ? ` und ${ersatz} als Ersatz` : ""}.`;
+    $("inhalt").textContent = `${blaetter === 1 ? "Ein Blatt" : blaetter + " Blätter"}: ${becher.length} Becher-Sticker, Geschenkkarte, Mitspielen, Spielleiter${ersatz ? ` und ${ersatz} als Ersatz` : ""}.`;
   }
 
   for (const id of ["format", "dx", "dy", "linien"]) $(id).addEventListener("change", aufbauen);
+  // Ein anderer Code druckt die Sticker einer bestehenden Lobby nach. Was kein Code ist, wird nicht übernommen.
+  $("lobby").addEventListener("change", () => { lobby = gueltigeLobby($("lobby").value) || lobby; $("lobby").value = lobby; aufbauen(); });
   $("drucken").onclick = () => print();
   aufbauen();
 </script>

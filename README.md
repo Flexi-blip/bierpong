@@ -8,24 +8,35 @@ Spielen: https://davidpong.de/
 
 | Datei | Inhalt |
 |---|---|
-| `index.html` | Die Ansichten: Regeln mit Wurffeld, Karte, Teams, Turnierplan, Wettbüro, Widmung, Spielleiter-Seite, Scanner |
+| `index.html` | Die Ansichten: Regeln mit Wurffeld, Karte, Lobby, Teams, Turnierplan, Wettbüro, Widmung, Spielleiter-Seite, Scanner |
 | `karten.js` | Alle Kartentexte und der Becheraufbau |
 | `stil.css` | Das ganze Aussehen |
-| `app.js` | Oberfläche: Ballwurf, Kartenziehen, Scanner, Härtegrad, Teams auslosen und einteilen, Turnierplan, Wettbüro, Töne |
-| `logik.js`, `test.js` | Rechenregeln (Kartenstapel, Härtegrad, Anmeldung und Teams, Turnierbaum, Wetten, Ballflug) und ihr Selbsttest |
-| `druck.html` | Sticker für Etikettenbögen: Becher, Regeln, Spielleiter und Geschenkkarte |
-| `qr/`, `qr-erzeugen.swift` | Die sieben QR-Codes und das Skript, das sie erzeugt (nur auf dem Mac) |
-| `fremd/` | Die Bibliothek jsQR mit ihrer Lizenz. Sie liest QR-Codes auf Handys ohne eingebauten Leser, etwa iPhones |
+| `app.js` | Oberfläche: Ballwurf, Kartenziehen, Scanner, Lobby, Härtegrad, Teams auslosen und einteilen, Turnierplan, Wettbüro, Töne |
+| `logik.js`, `test.js` | Rechenregeln (Kartenstapel, Härtegrad, Lobby-Codes, QR-Bild, Anmeldung und Teams, Turnierbaum, Wetten, Ballflug) und ihr Selbsttest |
+| `druck.html` | Sticker für Etikettenbögen: Becher, Mitspielen, Spielleiter und Geschenkkarte. Die QR-Codes erzeugt die Seite selbst |
+| `fremd/` | Zwei fremde Bibliotheken mit ihrer Lizenz: jsQR liest QR-Codes auf Handys ohne eingebauten Leser, etwa iPhones. qrcode-generator erzeugt die QR-Codes für Einladung und Sticker |
 | `sw.js`, `manifest.webmanifest`, `icon*` | Offline-Speicher und App-Symbol |
 | `schrift/` | Die Schrift Anybody mit ihrer freien Lizenz |
 
 ## Karten ändern
 
-Alle Karten stehen in `karten.js`, unter `KATEGORIEN`. Jede Karte ist eine Zeile nach dem Muster `["Titel", "Was passiert."],`. Zeile ändern, löschen oder eine neue einfügen, speichern, hochladen (siehe „Hochladen“). Die Sticker bleiben gültig, weil der QR-Code nur die Kategorie enthält und nicht die einzelne Karte.
+Alle Karten stehen in `karten.js`, unter `KATEGORIEN`. Jede Karte ist eine Zeile nach dem Muster `["Titel", "Was passiert."],`. Zeile ändern, löschen oder eine neue einfügen, speichern, hochladen (siehe „Hochladen“). Die Sticker bleiben gültig, weil der QR-Code nur Kategorie und Lobby enthält und nicht die einzelne Karte.
 
 Schlücke stehen als Zahl in geschweiften Klammern: Aus `{2}` wird auf der Karte „2 Schlücke“, aus `{1}` „einen Schluck“. Der Härtegrad rechnet diese Zahlen um.
 
 Nach einer Änderung prüft `node test.js`, ob alles noch stimmt.
+
+## Lobby
+
+Jede Runde spielt in ihrer eigenen Lobby. Teams, Turnierplan, Wetten und Härtegrad gelten nur dort. Beim ersten Aufruf fragt die Seite nach der Lobby: Code scannen, die sechs Zeichen eintippen oder eine neue erstellen. Das Handy merkt sich die Lobby (`bierpong-lobby`), auch nach dem Schließen, bis jemand unter „Einladen“ auf „Lobby verlassen“ tippt.
+
+- „Einladen“ auf der Startseite zeigt QR-Code und Code der Lobby zum Weitergeben. Dahinter steht der Link `https://davidpong.de/?l=CODE`.
+- Jeder gedruckte Sticker trägt die Lobby. Wer einen Becher scannt, ist dabei.
+- Ein Link oder Sticker einer anderen Lobby wechselt dorthin. Beim Wechseln und Verlassen löscht das Handy, was zur alten Lobby gehört: Teams, Turnierplan und Wettkonten (`LOBBY_DATEN` in `app.js`).
+- Karten ziehen und die Widmung gehen auch ohne Lobby.
+- Der Code hat sechs Zeichen ohne 0, O, 1, I und L (`LOBBY_ZEICHEN` in `logik.js`). Er ist kein Passwort: Wer ihn kennt, spielt mit und kann alles, was jeder am Tisch kann.
+- Jede Lobby hat beim Nachrichtendienst zwei Kanäle (`kanal()` in `app.js`). Der Dienst hält 200 Kanäle gleichzeitig, das reicht für rund 100 Lobbys.
+- Eine installierte App auf dem iPhone teilt ihren Speicher nicht mit Safari. Wer dort beitritt, scannt den Code in der App oder tippt ihn ein.
 
 ## Becher mischen
 
@@ -65,8 +76,8 @@ Grenzen:
 
 - Scannt jemand ohne Empfang, kommt der Treffer nicht an und zählt für keine Wette.
 - Das System weiß nicht, welches Team getroffen hat, nur dass ein Becher gescannt wurde. Es zählt der Moment des Scannens, nicht der des Wurfs.
-- Jeder gescannte Becher, jede Siegerwette und jedes Eintragen der Punkte ist eine Nachricht auf dem Kanal `TISCH` und zählt zu den 5000 am Tag (siehe unten). Ein Spiel hat höchstens 19 Treffer.
-- Wer wettet, wird nur am Namen erkannt. Namen, Wetten und Punkte sind wie die Anmeldungen öffentlich lesbar.
+- Jeder gescannte Becher, jede Siegerwette und jedes Eintragen der Punkte ist eine Nachricht auf dem Tisch-Kanal der Lobby und zählt zu den 5000 am Tag (siehe unten). Ein Spiel hat höchstens 19 Treffer.
+- Wer wettet, wird nur am Namen erkannt. Namen, Wetten und Punkte sind wie die Anmeldungen für jeden lesbar, der den Lobby-Code kennt.
 
 ## Offline und Aktualisierungen
 
@@ -74,7 +85,7 @@ Beim ersten Aufruf speichert das Handy die ganze Seite. Danach läuft das Spiel 
 
 ## Scannen und Überspringen
 
-Auf der Kartenseite öffnet „Nächsten Becher scannen“ die Kamera in der Seite. Gelesen wird nur die Kategorie des Bechers, geöffnet wird immer die eigene Seite. Ist ein Sticker nicht lesbar, zieht ein Tipp auf die Becherfarbe dieselbe Karte. „Überspringen“ zieht eine andere Karte derselben Kategorie und kostet 3 Schlücke, je nach Härtegrad 2 oder 6.
+Der Scan-Knopf in der Leiste öffnet die Kamera in der Seite. Gelesen werden nur die Kategorie des Bechers und die Lobby, geöffnet wird immer die eigene Seite. Ist ein Sticker nicht lesbar, zieht ein Tipp auf die Becherfarbe dieselbe Karte. „Überspringen“ zieht eine andere Karte derselben Kategorie und kostet 3 Schlücke, je nach Härtegrad 2 oder 6.
 
 ## Spielleiter und Härtegrad
 
@@ -86,7 +97,7 @@ Der Spielleiter kann auf derselben Seite mit „Wetten zurücksetzen“ das Wett
 
 Das ist mit Absicht keine Sicherung, sondern eine Spielregel: Es gibt keinen Schlüssel und kein Passwort, jeder am Tisch könnte übernehmen.
 
-Der Stand der Runde liegt bei einem eigenen Nachrichtendienst (ntfy auf einem eigenen Server) unter der Adresse `RUNDE` in `app.js`. Dort stehen nur die Stufe und eine zufällige Kennung des Spielleiter-Handys. Jede Karte liest den Stand beim Öffnen. Ist der Dienst nicht erreichbar, gilt der zuletzt bekannte Stand, und gibt es ihn einmal nicht mehr, bleibt alles auf normal.
+Der Stand der Runde liegt bei einem eigenen Nachrichtendienst (ntfy auf einem eigenen Server) auf dem Runden-Kanal der Lobby (`kanal("runde")` in `app.js`). Dort stehen nur die Stufe und eine zufällige Kennung des Spielleiter-Handys. Jede Karte liest den Stand beim Öffnen. Ist der Dienst nicht erreichbar, gilt der zuletzt bekannte Stand, und gibt es ihn einmal nicht mehr, bleibt alles auf normal.
 
 ## Teams und Turnierplan
 
@@ -98,19 +109,21 @@ Statt zu losen geht auch „Selbst einteilen“: Namen antippen, die zusammen sp
 
 „Turnier mit diesen Teams starten“ macht aus den Teams den K.-o.-Plan. Das ist freiwillig: Im Turnierplan (`?p=turnier`) lassen sich Teams auch von Hand eintragen. Der Plan steht auf jedem Handy, das die Seite öffnet, und jedes Handy kann Sieger antippen. Tippen zwei Handys fast gleichzeitig, zeigen danach alle denselben Plan, aber einer der beiden Tipps kann fehlen und muss noch einmal getippt werden.
 
-Anmeldungen, Auslosungen und der Turnierplan liegen wie die Runde beim Nachrichtendienst, auf einem eigenen Kanal (`TISCH` in `app.js`), und verfallen dort nach zwölf Stunden. Dazu gehört:
+Anmeldungen, Auslosungen und der Turnierplan liegen wie die Runde beim Nachrichtendienst, auf dem Tisch-Kanal der Lobby (`kanal("tisch")` in `app.js`), und verfallen dort nach zwölf Stunden. Dazu gehört:
 
-- Die Namen sind für jeden lesbar, der die Adresse des Kanals kennt, und sie steht im öffentlichen Code. Ein Vor- oder Spitzname reicht.
+- Die Namen sind für jeden lesbar, der den Lobby-Code kennt. Ein Vor- oder Spitzname reicht.
 - Jeder am Tisch kann Namen austragen, neu auslosen, neu einteilen oder den Plan löschen. Das ist wie beim Spielleiter eine Spielregel, keine Sicherung.
 - Der Dienst erlaubt pro Internetanschluss 5000 Nachrichten am Tag. Hängen alle im selben WLAN, zählen sie als ein Anschluss.
-- Der Dienst nimmt nur die Bierpong-Kanäle an. Zieht er um, ändern sich nur die zwei Adressen `RUNDE` und `TISCH` in `app.js`; die Sticker bleiben gültig.
+- Der Dienst nimmt nur die Bierpong-Kanäle an. Zieht er um, ändert sich nur die Adresse in `kanal()` in `app.js`; die Sticker bleiben gültig.
 - Ohne Netz zeigt die Seite den zuletzt bekannten Stand. Eintragen und Auslosen brauchen Netz. Ein Turnier mit von Hand eingetragenen Teams geht auch ohne, es steht dann nur auf diesem Handy.
 
 ## Sticker drucken
 
 `druck.html` ist auf selbstklebende A4-Etikettenbögen ausgelegt, voreingestellt auf 70 × 38,1 mm mit 21 Etiketten pro Blatt. Andere Formate mit 70 mm Breite stehen in der Auswahl; ein neues Format ist eine Zeile in `FORMATE` in `druck.html`.
 
-Blatt 1 enthält 20 Becher-Sticker für beide Tischseiten und die Geschenkkarte für David, Blatt 2 den Regel-Sticker für den Tisch, den Spielleiter-Sticker und Ersatz-Sticker.
+Blatt 1 enthält 20 Becher-Sticker für beide Tischseiten und die Geschenkkarte für David, Blatt 2 den Mitspielen-Sticker für den Tisch, den Spielleiter-Sticker und Ersatz-Sticker.
+
+Alle Sticker eines Drucks gehören zu einer Lobby. Die Druckseite nimmt die Lobby dieses Browsers und legt eine an, wenn es noch keine gibt. Im Feld „Lobby-Code“ lässt sich für eine andere drucken. Sticker ohne Lobby aus einem älteren Druck ziehen weiter Karten, bringen aber niemanden in eine Lobby.
 
 1. Probedruck mit Hilfslinien auf normalem Papier machen und mit einem Etikettenbogen gegen das Licht halten.
 2. Sitzt der Druck daneben, mit „Verschieben“ in Millimetern ausgleichen. Der Browser merkt sich die Einstellung.
@@ -124,4 +137,4 @@ Die Seite liegt auf einem eigenen Server. Änderungen committen, dann `sh server
 
 ## Die Adresse darf sich nicht ändern
 
-Die Adresse `davidpong.de` steckt in jedem gedruckten QR-Code. Läuft die Domain aus oder zeigt sie nicht mehr auf den Server, führen alle Sticker ins Leere. Für eine neue Adresse die Zeile `basis` in `qr-erzeugen.swift` anpassen, `swift qr-erzeugen.swift` ausführen und alle Sticker neu drucken.
+Die Adresse `davidpong.de` steckt in jedem gedruckten QR-Code. Läuft die Domain aus oder zeigt sie nicht mehr auf den Server, führen alle Sticker ins Leere. Für eine neue Adresse `BASIS` in `druck.html` anpassen und alle Sticker neu drucken.

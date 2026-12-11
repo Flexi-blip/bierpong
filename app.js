@@ -12,6 +12,31 @@ const lies = key => { try { return JSON.parse(localStorage.getItem(key)); } catc
 const merke = (key, wert) => { try { localStorage.setItem(key, JSON.stringify(wert)); } catch {} };
 // Eine frühere Fassung hat hier einen Schlüssel gespeichert, den es nicht mehr gibt. Reste werden bei jedem Aufruf gelöscht.
 try { localStorage.removeItem("bierpong-admin"); } catch {}
+
+// ---------- Lobby: Jede Runde spielt in ihrer eigenen, mit eigenen Kanälen. Der Code bleibt auf dem Handy, bis man sie verlässt. ----------
+const frage = new URLSearchParams(location.search);
+// Was zu einer Lobby gehört und beim Wechsel nicht mitkommen darf
+const LOBBY_DATEN = ["bierpong-runde", "bierpong-wetten", "bierpong-wetten-neu", "bierpong-treffer", "bierpong-kessel", "bierpong-teams", "bierpong-turnier", "bierpong-turnier-stand", "bierpong-turnier-neu"];
+let lobby = gueltigeLobby(lies("bierpong-lobby"));
+function lobbySetzen(code) {
+  if (code === lobby) return;
+  try { LOBBY_DATEN.forEach(key => localStorage.removeItem(key)); } catch {}
+  merke("bierpong-lobby", lobby = code);
+}
+// Ein Link mit ?l=… tritt bei: der Code zum Weitergeben und jeder Sticker. Danach verschwindet er aus der Adresse.
+if (frage.has("l")) {
+  if (gueltigeLobby(frage.get("l"))) lobbySetzen(gueltigeLobby(frage.get("l")));
+  frage.delete("l");
+  history.replaceState(history.state, "", location.pathname + (frage.toString() && "?" + frage) + location.hash);
+}
+// Runde und Tisch liegen beim eigenen Nachrichtendienst (ntfy). Wer den Lobby-Code kennt, kennt auch die Kanäle.
+const kanal = art => `https://vm2317.ipp-vps.net/bierpong-${art}-${lobby}`;
+const ladeSkript = src => new Promise((geladen, fehler) => {
+  const skript = el("script", { src });
+  skript.onload = geladen;
+  skript.onerror = fehler;
+  document.head.append(skript);
+});
 const zeige = id => document.querySelectorAll("main").forEach(m => m.hidden = m.id !== id);
 const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const brummen = ms => { try { navigator.vibrate?.(ms); } catch {} };
@@ -84,13 +109,13 @@ function ballregen() {
 }
 
 // ---------- Runde: Der Spielleiter stellt den Härtegrad für alle Handys ein ----------
-// Der Stand liegt als Nachricht beim eigenen Nachrichtendienst (ntfy) und verfällt dort nach 12 Stunden: Dann ist die Runde vorbei.
-// Es gibt bewusst keinen Schlüssel. Wer diese Adresse kennt, kann den Härtegrad umstellen, mehr nicht.
-const RUNDE = "https://vm2317.ipp-vps.net/bierpong-runde-eeb0e7a145";
+// Der Stand liegt als Nachricht auf dem Kanal der Lobby und verfällt dort nach 12 Stunden: Dann ist die Runde vorbei.
+// Es gibt bewusst keinen Schlüssel. Wer in der Lobby ist, kann den Härtegrad umstellen.
 let runde = gueltigeRunde(lies("bierpong-runde"), Date.now());
 async function holeRunde() {
+  if (!lobby) return; // ohne Lobby gilt normal
   try {
-    const antwort = await fetch(RUNDE + "/json?poll=1&since=all", { cache: "no-store", signal: AbortSignal.timeout?.(4000) });
+    const antwort = await fetch(kanal("runde") + "/json?poll=1&since=all", { cache: "no-store", signal: AbortSignal.timeout?.(4000) });
     if (!antwort.ok) return; // Dienst gestört: es bleibt beim bekannten Stand
     // Hat der Dienst nichts Neueres (er hinkt manchmal Sekunden hinterher), bleibt der bekannte Stand, bis er abläuft.
     merke("bierpong-runde", runde = gueltigeRunde(neuereRunde(runde, rundeAusAntwort(await antwort.text(), Date.now())), Date.now()));
@@ -108,12 +133,7 @@ async function qrLeser() {
     }
   } catch {}
   // iPhones nicht: Dort liest die Bibliothek jsQR das Bild aus. Sie wird erst jetzt geladen.
-  if (!window.jsQR) await new Promise((geladen, fehler) => {
-    const skript = el("script", { src: "fremd/jsqr.js" });
-    skript.onload = geladen;
-    skript.onerror = fehler;
-    document.head.append(skript);
-  });
+  if (!window.jsQR) await ladeSkript("fremd/jsqr.js");
   const leinwand = document.createElement("canvas"), bild = leinwand.getContext("2d", { willReadFrequently: true });
   return video => {
     const faktor = Math.min(1, 640 / Math.min(video.videoWidth, video.videoHeight)); // kleineres Bild, schnelleres Lesen
@@ -134,11 +154,14 @@ function trefferMelden() {
   const frisch = (performance.getEntriesByType?.("navigation")[0]?.type ?? "navigate") === "navigate";
   if (frisch && (gescannt || !document.referrer.startsWith(new URL("./", location.href).href))) tischSenden({ art: "treffer", z: Date.now() }).catch(() => {}); // ohne Netz gibt es die Karte trotzdem
 }
-async function scannerOeffnen() {
+// nurLobby: vor dem Beitreten. Dann zählt nur der Lobby-Code, und es wird keine Karte gezogen.
+async function scannerOeffnen(nurLobby = false) {
   const dialog = $("scanner"), video = $("sc-video"), status = $("sc-status");
   if (dialog.open) return;
   let strom = null;
-  status.textContent = "Becher-Code in den Rahmen halten.";
+  $("sc-titel").textContent = nurLobby ? "Lobby-Code scannen" : "Becher scannen";
+  status.textContent = nurLobby ? "Lobby-Code in den Rahmen halten." : "Becher-Code in den Rahmen halten.";
+  $("sc-hilfe").hidden = $("sc-becher").hidden = nurLobby;
   // Geht der Scan nicht (nasser Sticker, keine Kamera), zieht ein Tipp auf die Becherfarbe dieselbe Karte.
   $("sc-becher").replaceChildren(...Object.entries(KATEGORIEN).map(([k, sorte]) =>
     el("a", { class: "becher " + k, href: "?k=" + k, "aria-label": sorte.name + ": Karte ziehen" }, el("span", { "aria-hidden": "true" }, sorte.symbol))));
@@ -157,29 +180,30 @@ async function scannerOeffnen() {
     while (dialog.open) {
       let text = null;
       try { text = await lesen(video); } catch {} // ein Bild ohne Ergebnis ist kein Fehler
-      const k = text && kategorieAusCode(text, KATEGORIEN);
-      if (k) {
+      const k = !nurLobby && text && kategorieAusCode(text, KATEGORIEN), l = text ? lobbyAusCode(text) : "";
+      if (k || l) {
         brummen(25);
         dialog.close();
-        gescanntMerken();
-        location.href = "?k=" + k; // immer die eigene Seite, egal was im Code steht
+        if (l) lobbySetzen(l); // Sticker und Einladungen tragen die Lobby: Wer scannt, spielt mit
+        if (k) { gescanntMerken(); location.href = "?k=" + k; } // immer die eigene Seite, egal was im Code steht
+        else location.reload(); // nur beigetreten: dieselbe Seite, jetzt in der Lobby
         return;
       }
-      if (text) status.textContent = "Das ist kein Becher-Code.";
+      if (text) status.textContent = nurLobby ? "Das ist kein Lobby-Code." : "Das ist kein Becher-Code.";
       await new Promise(weiter => setTimeout(weiter, 120));
     }
   } catch {
-    status.textContent = "Die Kamera geht nicht. Erlaub den Zugriff oder tipp unten die Becherfarbe an.";
+    status.textContent = nurLobby ? "Die Kamera geht nicht. Erlaub den Zugriff oder tipp den Code ein." : "Die Kamera geht nicht. Erlaub den Zugriff oder tipp unten die Becherfarbe an.";
   }
 }
 
 // ---------- Der Tisch: Anmeldungen, Teams und Turnierplan für alle Handys ----------
-// Sie liegen als Nachrichten auf einem eigenen Kanal desselben Dienstes wie die Runde. Jeder kann dort schreiben: logik.js prüft alles.
-const TISCH = "https://vm2317.ipp-vps.net/bierpong-tisch-81f9eed459";
+// Sie liegen als Nachrichten auf dem zweiten Kanal der Lobby. Jeder in der Lobby kann dort schreiben: logik.js prüft alles.
 async function tischSenden(inhalt) {
+  if (!lobby) throw new Error("keine Lobby");
   const body = JSON.stringify(inhalt);
   if (new Blob([body]).size > 4000) throw new Error("zu lang"); // Längeres nimmt der Dienst nicht als Text an
-  const antwort = await fetch(TISCH, { method: "POST", body, signal: AbortSignal.timeout?.(8000) });
+  const antwort = await fetch(kanal("tisch"), { method: "POST", body, signal: AbortSignal.timeout?.(8000) });
   if (!antwort.ok) throw new Error(antwort.status);
   const nachricht = await antwort.json().catch(() => null);
   return nachricht && typeof nachricht.id === "string" ? nachricht : { id: "eigen" + inhalt.z, time: Math.floor(inhalt.z / 1000), event: "message", message: body };
@@ -195,7 +219,7 @@ function wettenLeeren(zeit) {
 function tischHoeren(aufnehmen) {
   const lesen = async () => {
     try {
-      const antwort = await fetch(TISCH + "/json?poll=1&since=all", { cache: "no-store", signal: AbortSignal.timeout?.(6000) });
+      const antwort = await fetch(kanal("tisch") + "/json?poll=1&since=all", { cache: "no-store", signal: AbortSignal.timeout?.(6000) });
       if (antwort.ok) aufnehmen((await antwort.text()).split("\n").map(zeile => { try { return JSON.parse(zeile); } catch { return null; } }).filter(Boolean));
     } catch {} // kein Netz: es bleibt beim bekannten Stand
   };
@@ -203,7 +227,7 @@ function tischHoeren(aufnehmen) {
   let quelle, puffer = [], uhr;
   const verbinden = () => {
     if (!window.EventSource || (quelle && quelle.readyState !== EventSource.CLOSED)) return;
-    quelle = new EventSource(TISCH + "/sse?since=all");
+    quelle = new EventSource(kanal("tisch") + "/sse?since=all");
     quelle.onmessage = e => {
       try { puffer.push(JSON.parse(e.data)); } catch { return; }
       uhr ??= setTimeout(() => { uhr = undefined; aufnehmen(puffer.splice(0)); }, 50); // beim Verbinden kommt alles Bisherige auf einmal: gesammelt weitergeben
@@ -219,16 +243,54 @@ function tischHoeren(aufnehmen) {
 }
 
 // ---------- Welche Seite? ----------
-const frage = new URLSearchParams(location.search);
 const k = frage.get("k"), seite = frage.get("p");
 // Der Wert aus der Adresse zählt nur, wenn es die Kategorie wirklich gibt.
+// Eine Karte gibt es immer, auch ohne Lobby: Wer getroffen wurde, soll nicht erst beitreten müssen.
 if (k && Object.hasOwn(KATEGORIEN, k) && KATEGORIEN[k].karten.length) karteStarten(k);
+else if (seite === "david") davidStarten();
+else if (!lobby) lobbyStarten();
 else if (seite === "turnier") turnierStarten();
 else if (seite === "teams") teamsStarten();
 else if (seite === "wetten") wettenStarten();
-else if (seite === "david") davidStarten();
 else if (seite === "spielleiter") spielleiterStarten();
 else startStarten();
+// Wer gerade eine Lobby aufgemacht hat, sieht gleich den Code zum Weitergeben
+try { if (lobby && sessionStorage.getItem("bierpong-einladen")) { sessionStorage.removeItem("bierpong-einladen"); einladen(); } } catch {}
+
+// ---------- Lobby: beitreten oder eine neue aufmachen ----------
+function lobbyStarten() {
+  const beitreten = code => { lobbySetzen(code); location.reload(); }; // dieselbe Adresse noch einmal, jetzt mit Lobby
+  $("lo-scan").onclick = () => scannerOeffnen(true);
+  $("lo-form").onsubmit = e => {
+    e.preventDefault();
+    const code = gueltigeLobby($("lo-code").value);
+    $("lo-fehler").textContent = code ? "" : "Den Code gibt es so nicht. Er hat sechs Zeichen.";
+    if (code) beitreten(code);
+  };
+  $("lo-neu").onclick = () => {
+    try { sessionStorage.setItem("bierpong-einladen", "1"); } catch {}
+    beitreten(neueLobby(() => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32));
+  };
+  document.title = "Lobby – Davids Bierpong";
+  zeige("lobby");
+}
+// Der Code zum Weitergeben: als QR-Code für die Kamera und in Buchstaben zum Abtippen
+async function einladen() {
+  $("e-code").textContent = lobby;
+  $("e-qr").replaceChildren();
+  $("einladen").showModal();
+  try {
+    if (!window.qrcode) await ladeSkript("fremd/qrcode.js");
+    $("e-qr").innerHTML = qrBild(new URL("?l=" + lobby, location.href).href, qrcode, "M"); // nur Zahlen aus der eigenen Rechnung, kein fremder Text
+  } catch {
+    $("e-qr").textContent = "Der QR-Code geht gerade nicht. Der Code reicht auch.";
+  }
+}
+$("e-raus").onclick = () => {
+  if (!confirm("Lobby verlassen? Teams, Turnier und Wetten dieser Lobby sind dann auf diesem Handy weg.")) return;
+  lobbySetzen("");
+  location.href = "./";
+};
 
 // Die Schrift hat eine stufenlose Breite: jede Überschrift so breit stellen, dass ihr längstes Wort gerade in die Zeile passt.
 function einpassen(titel) {
@@ -248,7 +310,7 @@ addEventListener("resize", alleEinpassen);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 // ---------- Leiste: auf jeder Seite dieselbe ----------
-$("scan").onclick = scannerOeffnen;
+$("scan").onclick = () => scannerOeffnen();
 {
   const reiter = ["teams", "turnier", "wetten"].includes(seite) ? "?p=" + seite : seite === "spielleiter" || seite === "david" ? null : "./";
   document.querySelector(`.leiste a[href="${reiter}"]`)?.setAttribute("aria-current", "page");
@@ -286,6 +348,7 @@ function startStarten() {
   };
   becherListe.forEach((b, i) => b.addEventListener("click", () => merkeBecher(i)));
   // Mischen würfelt neu, welche Sorte wo steht, und merkt es sich auf dem Handy. Der Königsbecher bleibt an seinem Platz.
+  $("e-auf").onclick = einladen;
   $("mischen").onclick = () => {
     const vorher = aufbau.join();
     do aufbau = mischeAufbau(AUFBAU); while (aufbau.join() === vorher);
@@ -1206,7 +1269,7 @@ function spielleiterStarten() {
     $("l-status").textContent = "";
     try {
       const z = Date.now();
-      const antwort = await fetch(RUNDE, { method: "POST", body: JSON.stringify({ stufe, leiter, z }) });
+      const antwort = await fetch(kanal("runde"), { method: "POST", body: JSON.stringify({ stufe, leiter, z }) });
       if (!antwort.ok) throw antwort.status;
       const { time } = await antwort.json().catch(() => ({}));
       const zeit = Number.isFinite(time) ? time : Math.floor(z / 1000);

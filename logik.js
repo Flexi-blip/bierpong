@@ -84,6 +84,34 @@ function kartenText(text, stufe) {
 }
 
 // --- Runde: Der Spielleiter stellt den Härtegrad für alle ein. Der Stand kommt aus dem Netz oder aus dem Speicher des Handys.
+// --- Lobby: Jede Runde spielt in ihrer eigenen. Wer den Code hat, ist dabei (Felix am 11.12.2026).
+// Sechs Zeichen ohne die verwechselbaren 0/O und 1/I/L, damit man ihn auch abtippen kann.
+const LOBBY_ZEICHEN = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", LOBBY_LAENGE = 6;
+function gueltigeLobby(wert) {
+  const code = typeof wert === "string" ? wert.trim().toUpperCase() : "";
+  return code.length === LOBBY_LAENGE && [...code].every(z => LOBBY_ZEICHEN.includes(z)) ? code : "";
+}
+function neueLobby(zufall = Math.random) {
+  return Array.from({ length: LOBBY_LAENGE }, () => LOBBY_ZEICHEN[Math.floor(zufall() * LOBBY_ZEICHEN.length)]).join("");
+}
+// Der Lobby-Code aus einem gescannten Link (?l=…), sonst "". Die Sticker tragen ihn zusätzlich zur Kategorie.
+function lobbyAusCode(text) {
+  try {
+    const adresse = new URL(text);
+    return /^https?:$/.test(adresse.protocol) ? gueltigeLobby(adresse.searchParams.get("l")) : "";
+  } catch { return ""; } // kein Link
+}
+// Ein QR-Code als SVG. qrcode ist die Bibliothek aus fremd/qrcode.js. Der weiße Rand von 4 Modulen gehört zum Standard.
+function qrBild(text, qrcode, korrektur = "Q") {
+  const qr = qrcode(0, korrektur);
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), rand = 4;
+  let pfad = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) pfad += `M${x + rand} ${y + rand}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * rand} ${n + 2 * rand}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${pfad}"/></svg>`;
+}
+
 const RUNDEN_DAUER = 12 * 3600 * 1000; // so lange gilt die letzte Einstellung, danach ist wieder alles normal
 // Nur bekannte Stufen, nur bis zum Ablauf. Alles andere zählt als „keine Runde“.
 // zeit (Sekunden beim Dienst) und z (Uhr des Absenders) sagen, welche Einstellung die neuere ist.
@@ -431,4 +459,4 @@ function abprall(b, wo, zufall = Math.random) {
   return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
