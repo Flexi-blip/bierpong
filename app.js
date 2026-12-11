@@ -202,8 +202,7 @@ function tischHoeren(aufnehmen) {
 const frage = new URLSearchParams(location.search);
 const k = frage.get("k"), seite = frage.get("p");
 // Der Wert aus der Adresse zählt nur, wenn es die Kategorie wirklich gibt.
-// „z“ sind die Zuschauer-Karten: Sie liegen auf keinem Becher und stehen deshalb nicht bei den Kategorien.
-if (k === "z" ? ZUSCHAUER.karten.length : k && Object.hasOwn(KATEGORIEN, k) && KATEGORIEN[k].karten.length) karteStarten(k);
+if (k && Object.hasOwn(KATEGORIEN, k) && KATEGORIEN[k].karten.length) karteStarten(k);
 else if (seite === "turnier") turnierStarten();
 else if (seite === "teams") teamsStarten();
 else if (seite === "wetten") wettenStarten();
@@ -371,7 +370,7 @@ function zeigeKarte(titel, text) {
   einpassen($("k-titel"));
 }
 function karteStarten(k) {
-  const zuschauer = k === "z", sorte = zuschauer ? ZUSCHAUER : KATEGORIEN[k], key = "bierpong-gesehen-" + k, karte = $("k-karte");
+  const sorte = KATEGORIEN[k], key = "bierpong-gesehen-" + k, karte = $("k-karte");
   let gesehen = lies(key), unterwegs = false, aktuell;
   document.body.className = k;
   document.title = sorte.name + " – Davids Bierpong";
@@ -415,13 +414,11 @@ function karteStarten(k) {
       document.documentElement.classList.remove("zieht");
     });
   };
-  // Spieler scannen den nächsten Becher. Zuschauer haben keinen Becher: Sie ziehen fürs nächste Spiel einfach die nächste Karte.
-  if (zuschauer) $("k-scan").textContent = "Neue Karte fürs nächste Spiel";
-  $("k-scan").onclick = zuschauer ? () => wechseln("") : scannerOeffnen;
+  $("k-scan").onclick = scannerOeffnen;
   $("k-neu").onclick = () => wechseln(`Übersprungen. Trink ${preis()}.`);
   zeige("karte"); // erst zeigen, dann einpassen: versteckt lässt sich nichts messen
   neueKarte();
-  if (!zuschauer) trefferMelden();
+  trefferMelden();
 }
 
 // ---------- Turnierplan ----------

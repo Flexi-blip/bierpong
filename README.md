@@ -21,15 +21,11 @@ Spielen: https://flexi-blip.github.io/bierpong/
 
 ## Karten ändern
 
-Alle Karten stehen in `karten.js`, die Karten der Becher unter `KATEGORIEN`, die Zuschauer-Karten unter `ZUSCHAUER`. Jede Karte ist eine Zeile nach dem Muster `["Titel", "Was passiert."],`. Zeile ändern, löschen oder eine neue einfügen, speichern, hochladen. Die Sticker bleiben gültig, weil der QR-Code nur die Kategorie enthält und nicht die einzelne Karte.
+Alle Karten stehen in `karten.js`, unter `KATEGORIEN`. Jede Karte ist eine Zeile nach dem Muster `["Titel", "Was passiert."],`. Zeile ändern, löschen oder eine neue einfügen, speichern, hochladen. Die Sticker bleiben gültig, weil der QR-Code nur die Kategorie enthält und nicht die einzelne Karte.
 
 Schlücke stehen als Zahl in geschweiften Klammern: Aus `{2}` wird auf der Karte „2 Schlücke“, aus `{1}` „einen Schluck“. Der Härtegrad rechnet diese Zahlen um.
 
 Nach einer Änderung prüft `node test.js`, ob alles noch stimmt.
-
-## Zuschauer-Karten
-
-Wer gerade nicht spielt und kein Handy fürs Wettbüro hat, zieht auf der Startseite eine Zuschauer-Karte (`?k=z`), eine pro Spiel: Wetten mit anderen Zuschauern und auf die Spieler. Sie liegen auf keinem Becher und haben keinen Sticker. Der Härtegrad der Runde gilt auch für sie.
 
 ## Wettbüro
 
@@ -37,7 +33,7 @@ Im Wettbüro (`?p=wetten`, Knopf „Wettbüro für Zuschauer“ auf der Startsei
 
 **Treffer-Wette.** Fällt in den nächsten Minuten ein Becher? Ein Tipp setzt die Wette, danach tippt niemand mehr etwas an:
 
-- Als Treffer zählt jeder gescannte Becher. Die Kartenseite meldet ihn von selbst, wenn sie über einen Sticker, den Scanner der Seite oder dort über die Becherfarbe geöffnet wird. Nicht als Treffer zählen Neuladen, die Zurück-Taste, Zuschauer-Karten und Becher, die auf der Startseite angetippt oder mit dem Ball getroffen werden.
+- Als Treffer zählt jeder gescannte Becher. Die Kartenseite meldet ihn von selbst, wenn sie über einen Sticker, den Scanner der Seite oder dort über die Becherfarbe geöffnet wird. Nicht als Treffer zählen Neuladen, die Zurück-Taste und Becher, die auf der Startseite angetippt oder mit dem Ball getroffen werden.
 - Wird im Zeitfenster ein Becher gescannt, gewinnt „Ein Becher fällt“ sofort. Läuft die Zeit ohne Scan ab, gewinnt „Kein Becher fällt“.
 - Die Wette zählt erst 20 Sekunden nach dem Setzen. Sonst würde jeder auf den Treffer setzen, den er gerade gesehen hat und der gleich gescannt wird.
 - Punkte und Schlücke stehen in `WETT_ZEITEN` in `logik.js`: je kürzer die Zeit, desto mehr bringt „fällt“, je länger, desto mehr bringt „fällt nicht“. Nach 3 Gewinnen in Folge zählt der nächste doppelt, nach 6 dreifach. Die Schlücke richten sich nach dem Härtegrad der Runde.
