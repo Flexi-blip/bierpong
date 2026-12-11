@@ -23,6 +23,8 @@ self.addEventListener("fetch", e => {
     const gespeichert = await speicher.match(adresse);
     // "no-cache" fragt den Server, ob sich die Datei geändert hat, statt dem Zwischenspeicher des Browsers zu glauben.
     const frisch = fetch(adresse, { cache: "no-cache" }).then(neu => {
+      // Die Seite ist umgezogen: Seitenaufrufe gehen an die neue Adresse, mit ?k=s und allem dahinter.
+      if (neu.redirected && anfrage.mode === "navigate") return Response.redirect(neu.url + anfrage.url.slice(adresse.length));
       // Weitergeleitete Antworten darf der Browser für Seitenaufrufe nicht aus dem Speicher nehmen.
       if (neu.ok && !neu.redirected) speicher.put(adresse, neu.clone());
       if (neu.status === 404) speicher.delete(adresse); // die Datei gibt es nicht mehr
