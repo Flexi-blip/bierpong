@@ -65,6 +65,7 @@ function ballregen() {
 
 // ---------- Härtegrad: für alle Handys gleich, umgestellt wird auf der Admin-Seite ----------
 // Er liegt als kleine Datei in einem zweiten Repository. Ist sie nicht erreichbar, gilt der zuletzt bekannte Stand.
+// Unter dieser Adresse veröffentlicht das Repository nur einen der drei erlaubten Werte, nichts anderes.
 const EINSTELLUNG = "/bierpong-einstellung/einstellung.json";
 let stufe = gueltigeStufe(lies("bierpong-stufe"));
 async function holeStufe() {
@@ -172,7 +173,6 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 // ---------- Startseite ----------
 function startStarten() {
   $("s-scan").onclick = scannerOeffnen;
-  $("s-admin").hidden = !lies("bierpong-admin"); // nur auf Handys, die den Admin-Code schon gescannt haben
   const proSeite = k => AUFBAU.join("").split(k).length - 1;
   $("rack").append(...AUFBAU.map(reihe => el("div", { class: "reihe" }, ...[...reihe].map(k =>
     el("a", { class: "becher " + k, href: "?k=" + k, "data-k": k, "aria-label": KATEGORIEN[k].name + ": Karte ziehen" },
@@ -449,12 +449,17 @@ function turnierStarten() {
 function adminStarten() {
   const API = "https://api.github.com/repos/Flexi-blip/bierpong-einstellung/contents/einstellung.json";
   const ABSENDER = { name: "Bierpong", email: "73967827+Flexi-blip@users.noreply.github.com" }; // steht in der Änderungsliste des Repositorys
-  // Der Schlüssel steckt im Admin-Code hinter dem #. Er wird einmal übernommen und verschwindet aus der Adresse.
-  if (/^#github_pat_\w+$/.test(location.hash)) merke("bierpong-admin", location.hash.slice(1));
+  // Der Schlüssel steckt im Admin-Code hinter dem #. Er verschwindet aus der Adresse und gilt nur, solange dieser Tab offen ist:
+  // Wer umstellen will, braucht den Admin-Code in der Hand. Dauerhaft bleibt er auf keinem Handy.
+  let schluessel = /^#github_pat_\w+$/.test(location.hash) ? location.hash.slice(1) : null;
+  try {
+    if (schluessel) sessionStorage.setItem("bierpong-admin", schluessel);
+    schluessel ??= sessionStorage.getItem("bierpong-admin");
+  } catch {} // ohne Speicher gilt er bis zum nächsten Laden der Seite
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   // Ist die Seite schon offen, wenn jemand den Admin-Code scannt, ändert sich nur der Teil hinter dem #: dann neu laden.
   addEventListener("hashchange", () => location.reload());
-  const schluessel = lies("bierpong-admin"), abgelehnt = fehler => [401, 403, 404].includes(fehler);
+  const abgelehnt = fehler => [401, 403, 404].includes(fehler);
   const status = text => $("a-status").textContent = text;
   let beschaeftigt = false;
   const github = (methode, daten) => fetch(API, {
@@ -482,7 +487,7 @@ function adminStarten() {
       await github("PUT", { message: "Härtegrad: " + neu, content: btoa(JSON.stringify({ stufe: neu }) + "\n"), sha, author: ABSENDER, committer: ABSENDER });
       merke("bierpong-stufe", stufe = neu);
       merke("bierpong-stufe-fest", Date.now() + 120000);
-      status(`${STUFEN[neu].name} ist gespeichert. Es dauert etwa eine Minute, bis alle Handys damit ziehen.`);
+      status(`${STUFEN[neu].name} ist gespeichert. Es dauert etwa eine halbe Minute, bis alle Handys damit ziehen.`);
     } catch (fehler) {
       status(abgelehnt(fehler) ? "Der Admin-Code gilt nicht mehr. Nichts geändert." : "Das hat nicht geklappt, nichts geändert. Prüf die Verbindung und tipp noch einmal.");
     }

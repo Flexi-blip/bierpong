@@ -38,9 +38,9 @@ Auf der Kartenseite öffnet „Nächsten Becher scannen“ die Kamera in der Sei
 
 ## Härtegrad und Admin-Code
 
-Der Härtegrad gilt für alle Handys: entspannt (halbe Schlücke), normal oder eskalativ (doppelte Schlücke). Er steht in der Datei `einstellung.json` im zweiten Repository `Flexi-blip/bierpong-einstellung`. Jede Karte liest ihn von dort. Ist die Datei nicht erreichbar, gilt der zuletzt bekannte Stand.
+Der Härtegrad gilt für alle Handys: entspannt (halbe Schlücke), normal oder eskalativ (doppelte Schlücke). Er steht in der Datei `einstellung.json` im zweiten Repository `Flexi-blip/bierpong-einstellung`. Ein Ablauf dort (`.github/workflows/veroeffentlichen.yml`) veröffentlicht daraus nur einen der drei erlaubten Werte, und jede Karte liest ihn. Ist die Datei nicht erreichbar, gilt der zuletzt bekannte Stand.
 
-Umgestellt wird auf der Admin-Seite. Sie öffnet sich über den Admin-Code, einen QR-Code mit einem geheimen Schlüssel. Wer ihn einmal gescannt hat, findet danach auf der Startseite den Knopf „Härtegrad einstellen“. Eine Änderung braucht etwa eine Minute, bis alle Handys sie ziehen, und GitHub erlaubt rund zehn Änderungen pro Stunde.
+Umgestellt wird auf der Admin-Seite. Sie öffnet sich über den Admin-Code, einen QR-Code mit einem geheimen Schlüssel. Der Schlüssel gilt nur in dem Tab, in dem der Code gescannt wurde: Wer umstellen will, braucht den Admin-Code in der Hand. Eine Änderung braucht etwa eine halbe Minute, bis alle Handys sie ziehen.
 
 Admin-Code einrichten:
 
@@ -49,7 +49,7 @@ Admin-Code einrichten:
 3. Im Projektordner `node admin-einrichten.mjs` ausführen. Das Skript prüft den Schlüssel und schreibt `qr/admin.svg`.
 4. `druck.html` aus dem Ordner per Doppelklick öffnen. Der Admin-Code steht dort als Etikett auf Blatt 2.
 
-Der Schlüssel darf nur den Härtegrad ändern, nichts an der Seite. `qr/admin.svg` wird nie hochgeladen (`.gitignore`), die öffentliche Druckseite zeigt den Admin-Code deshalb nicht. Ist der Code in falsche Hände geraten: den Schlüssel auf GitHub löschen, einen neuen anlegen und die Schritte wiederholen.
+Der Schlüssel darf nur Dateien im Repository `bierpong-einstellung` ändern. An der Spielseite kann er nichts ändern, und was er dort sonst ablegt, wird nicht veröffentlicht. `qr/admin.svg` wird nie hochgeladen (`.gitignore`), die öffentliche Druckseite zeigt den Admin-Code deshalb nicht. Ist der Code in falsche Hände geraten: den Schlüssel auf GitHub löschen, einen neuen anlegen und die Schritte wiederholen.
 
 ## Sticker drucken
 
