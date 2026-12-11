@@ -756,10 +756,11 @@ function wettenStarten() {
   let wach = Date.now(), schlaf = 0;
   const stichzeit = () => Date.now() < wach + 7000 ? schlaf : Date.now();
   const standVon = konto => wurfStand(konto.wetten, [...treffer], stichzeit(), konto.basis);
-  // Casino: Solange der Kessel dreht, gilt der Scan, der ihn dreht, fürs Roulette noch nicht. Sonst stünde das Ergebnis vor der Zahl da.
-  const DREH_MS = ruhig ? 0 : 4000, TEIL = 360 / KESSEL.length;
-  let drehZeit = 0, drehtBis = 0, umdrehungen = 0;
-  const sichtbar = () => Date.now() < drehtBis ? [...treffer].filter(z => z !== drehZeit) : [...treffer];
+  // Casino: Fürs Roulette gilt ein Scan erst, wenn dieses Handy ihn gezeigt hat. Sonst stünde das Ergebnis vor der Zahl da.
+  const DREH_MS = ruhig ? 0 : 4000, TEIL = 360 / KESSEL.length, KESSEL_GESEHEN = "bierpong-kessel";
+  // Ohne gemerkten Stand (Handy von vor dieser Regel) gilt alles bisher Bekannte als gezeigt, sonst liefe jede alte Wette noch einmal durch
+  let gesehen = Number(lies(KESSEL_GESEHEN) ?? Math.max(0, ...treffer)) || 0, dreht = 0, umdrehungen = 0, kesselImBild = false, enthuellt = false;
+  const sichtbar = () => [...treffer].filter(z => z <= gesehen);
   const rouletteVon = konto => rouletteStand(konto.roulette, sichtbar());
   const punkteVon = konto => standVon(konto).punkte + rouletteVon(konto).punkte + konto.automat.punkte + konto.karten.punkte;
   // Automat und 17 und 4 spielt, wer unter „Wer spielt?“ gewählt ist
@@ -809,10 +810,11 @@ function wettenStarten() {
   // --- Casino: Roulette. Der Kessel ist für alle derselbe, gesetzt wird pro Name.
   const kesselFarben = { gruen: "var(--licht)", rot: "#d42b36", schwarz: "var(--tinte)" };
   $("c-rad").style.background = `repeating-conic-gradient(rgb(255 255 255 / .6) 0 .7deg, transparent .7deg ${TEIL}deg), conic-gradient(${KESSEL.map((z, i) => `${kesselFarben[kesselFarbe(z)]} ${i * TEIL}deg ${(i + 1) * TEIL}deg`).join()})`;
-  function kesselMalen(drehen) {
-    $("c-verlauf").replaceChildren(...sichtbar().sort((x, y) => y - x).slice(0, 8).map(z => { const zahl = kesselZahl(Math.floor(z / 1000)); return el("li", { class: "f-" + kesselFarbe(zahl) }, String(zahl)); }));
-    if (!treffer.size || (!drehen && Date.now() < drehtBis)) return; // ein laufender Kessel wird nicht angehalten
-    const zahl = kesselZahl(Math.floor(Math.max(...treffer) / 1000)), rad = $("c-rad"), nabe = $("c-zahl");
+  function kesselMalen() {
+    const gezeigt = sichtbar().sort((x, y) => y - x), ziel = dreht || gezeigt[0], drehen = !!dreht;
+    $("c-verlauf").replaceChildren(...gezeigt.slice(0, 8).map(z => { const zahl = kesselZahl(Math.floor(z / 1000)); return el("li", { class: "f-" + kesselFarbe(zahl) }, String(zahl)); }));
+    if (!ziel) return;
+    const zahl = kesselZahl(Math.floor(ziel / 1000)), rad = $("c-rad"), nabe = $("c-zahl");
     rad.classList.toggle("still", !drehen);
     // Das Fach der Zahl kommt unter die Kugel ganz oben. Jede Drehung legt fünf volle Runden drauf.
     rad.style.rotate = -(umdrehungen * 360 + (KESSEL.indexOf(zahl) + .5) * TEIL) + "deg";
@@ -979,7 +981,7 @@ function wettenStarten() {
     // --- Casino
     $("c-konten").replaceChildren(...konten.map(casinoKasten));
     $("c-regel").textContent = kartenText(`Rot oder Schwarz bringt ${FELDER.rot.punkte} Punkte, ein Dutzend ${FELDER.d1.punkte}, die Null ${FELDER.zero.punkte}. Daneben heißt {1} trinken.`, runde.stufe);
-    kesselMalen(false);
+    kesselMalen();
     const spielt = spieler();
     $("c-wer").replaceChildren(...konten.map(k => { const wahl = el("option", {}, k.name); wahl.selected = k === spielt; return wahl; }));
     $("c-wer-zeile").hidden = reiter !== "casino" || konten.length < 2;
@@ -987,9 +989,10 @@ function wettenStarten() {
     kartenMalen(spielt);
     for (const k of konten) for (const w of rouletteVon(k).liste) if (w.aus) {
       const platz = k.name + "|kessel|" + w.t;
-      jubel ||= !gefeiert.has(platz) && jetzt - wach > 4000;
+      jubel ||= !gefeiert.has(platz) && (enthuellt || jetzt - wach > 4000);
       gefeiert.add(platz);
     }
+    enthuellt = false;
 
     // --- Siegerwette: die offenen Spiele des geteilten Turnierplans
     const wer = konten.find(k => k.name === $("w-wer").value) ?? konten[0];
@@ -1055,6 +1058,20 @@ function wettenStarten() {
     for (const anzeige of document.querySelectorAll("#c-konten [data-ab]")) anzeige.textContent = wartet(Number(anzeige.dataset.ab));
   }, 1000);
 
+  // Der Kessel dreht für eine Wette erst, wenn er im Bild ist, auch wenn die Zahl längst feststeht (kesselSchritt in logik.js)
+  function kesselWeiter(live = 0, nachDrehung = false) {
+    if (dreht) return;
+    const schritt = kesselSchritt(konten.flatMap(k => k.roulette), [...treffer], gesehen, { schautZu: kesselImBild && document.visibilityState === "visible", live, nachDrehung });
+    const zeigen = z => { if (z !== gesehen) merke(KESSEL_GESEHEN, gesehen = z); };
+    zeigen(schritt.gesehen);
+    if (!schritt.drehen) return;
+    if (!DREH_MS) { zeigen(schritt.drehen); enthuellt = true; return kesselWeiter(); } // ohne Bewegung steht die Zahl gleich da
+    dreht = schritt.drehen; umdrehungen += 5;
+    kesselMalen();
+    if (!live) $("c-rad").scrollIntoView({ block: "nearest", behavior: "smooth" }); // die eigene Drehung soll niemand verpassen
+    setTimeout(() => { zeigen(dreht); dreht = 0; enthuellt = true; kesselWeiter(0, true); malen(); }, DREH_MS + 30);
+  }
+  new IntersectionObserver(([kessel]) => { kesselImBild = kessel.isIntersecting; if (kesselImBild) { kesselWeiter(); malen(); } }).observe($("c-titel").closest("section"));
   function aufnehmen(nachrichten) {
     let neu = false, frisch = 0;
     for (const n of nachrichten) {
@@ -1067,12 +1084,8 @@ function wettenStarten() {
     }
     if (!neu) return;
     merke(TREFFER, [...treffer].sort((x, y) => x - y).slice(-500));
-    // Kommt ein Scan herein, während die Seite offen ist, dreht sich der Kessel. Was beim Öffnen schon da war, steht gleich fest.
-    if (DREH_MS && frisch === Math.max(...treffer) && Date.now() - wach > 4000) {
-      drehZeit = frisch; drehtBis = Date.now() + DREH_MS; umdrehungen += 5;
-      kesselMalen(true);
-      setTimeout(malen, DREH_MS + 30);
-    }
+    // „live“: Der Scan kommt herein, während die Seite schon offen ist
+    if (frisch) kesselWeiter(Date.now() - wach > 4000 ? frisch : 0);
     malen();
   }
   // Jede Meldung trägt Name und Punkte aus den Treffer-Wetten, eine Siegerwette kommt dazu, wenn gesetzt wird.
@@ -1116,6 +1129,7 @@ function wettenStarten() {
 
   zeige("wetten");
   zeigeReiter(reiter);
+  kesselWeiter();
   malen();
   const lesen = tischHoeren(aufnehmen);
   // Die Schlücke richten sich nach dem Härtegrad der Runde
@@ -1125,6 +1139,8 @@ function wettenStarten() {
     if (document.visibilityState !== "visible") return void (schlaf = Date.now());
     wach = Date.now();
     nachsehen();
+    kesselWeiter();
+    malen();
     setTimeout(lesen, 6000); // Scans der letzten Sekunden zeigt der Dienst neuen Verbindungen erst etwas später
   });
 }

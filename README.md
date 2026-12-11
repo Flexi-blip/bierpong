@@ -47,7 +47,8 @@ Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht we
 
 - Die Zahl wird aus der Sekunde berechnet, in der der Dienst den Scan bekommen hat (`kesselZahl` in `logik.js`). So zeigen alle Handys dieselbe Zahl, ohne dass dafür eine Nachricht nötig ist.
 - Punkte und Schlücke stehen in `FELDER` in `logik.js`. Daneben heißt einen Schluck trinken, je nach Härtegrad der Runde.
-- Kommt der Scan herein, während die Seite offen ist, dreht sich der Kessel vier Sekunden, und erst danach steht das Ergebnis da. Beim Öffnen der Seite steht er gleich auf der letzten Zahl.
+- Der Kessel dreht vier Sekunden, erst danach steht das Ergebnis da. Entscheidet ein Scan eine Wette auf diesem Handy, wartet die Drehung, bis das Roulette im Bild ist: Wer gerade bei den Wetten, weiter unten oder auf einer anderen Seite ist, sieht sie beim Zurückkommen, auch wenn die Zahl längst feststeht. Bis dahin bleiben Zahl, Verlauf und Punkte verdeckt. Der Kessel landet auf dem Scan, der die Wette entschieden hat, spätere Scans stehen beim nächsten Öffnen da (`kesselSchritt` in `logik.js`, gemerkt unter `bierpong-kessel`).
+- Ohne Wette dreht der Kessel nur für Scans, die hereinkommen, während jemand zuschaut. Ältere stehen gleich da.
 - Gesetzte Felder liegen wie die Treffer-Wetten nur auf dem Handy, die Punkte zählen zum selben Konto.
 
 **Automat.** Drei Walzen mit fünf Zeichen. Ein Dreh ist geschenkt, jeder gescannte Becher seit dem Eintragen des Namens bringt einen dazu. Was drei gleiche, drei Kronen und zwei gleiche bringen, steht in `automatGewinn` in `logik.js`. Das Ergebnis ist beim Tippen gespeichert, die Walzen laufen nur noch aus.

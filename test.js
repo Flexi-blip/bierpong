@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU, TEAMNAMEN } = require("./karten.js");
-const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
+const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -227,6 +227,27 @@ for (const stufe of Object.keys(STUFEN))
     { ...r(0, falsch), ab: t0 + WETT_VORLAUF, zahl: gefallen, aus: false, punkte: 0, verteilen: 0, trinken: 1 }] });
   assert.notEqual(rouletteStand([r(0, richtig)], [t0 + WETT_VORLAUF]).liste[0].aus, null, "Der Scan genau am Ende des Vorlaufs zählt");
   assert.deepEqual(rouletteStand([r(0, richtig), r(MIN, richtig)], [scan]).liste.map(e => e.aus), [true, null], "Jede Wette wartet auf ihren eigenen Scan");
+
+  // Der Kessel dreht für eine Wette erst, wenn jemand hinschaut, auch wenn die Zahl längst feststeht
+  {
+    const wette = [r(0, richtig)], frueh = t0 + 1000, spaeter = scan + 60000, noch = scan + 120000;
+    assert.deepEqual(kesselSchritt(wette, [], 0, { schautZu: true }), { drehen: 0, gesehen: 0 });
+    assert.deepEqual(kesselSchritt(wette, [scan], scan, { schautZu: true }), { drehen: 0, gesehen: scan }, "Was schon gezeigt wurde, dreht nicht noch einmal");
+    assert.deepEqual(kesselSchritt(wette, [scan], 0, { schautZu: false, live: scan }), { drehen: 0, gesehen: 0 }, "Schaut niemand hin, bleibt der entscheidende Scan verdeckt");
+    assert.deepEqual(kesselSchritt(wette, [scan], 0, { schautZu: true }), { drehen: scan, gesehen: 0 }, "Beim Hinschauen dreht er, auch ohne dass der Scan gerade hereinkommt");
+    assert.deepEqual(kesselSchritt(wette, [spaeter, frueh, scan, noch], 0, { schautZu: false }), { drehen: 0, gesehen: frueh }, "Ein Scan im Vorlauf entscheidet nichts und steht gleich da");
+    assert.deepEqual(kesselSchritt(wette, [spaeter, frueh, scan, noch], frueh, { schautZu: true }), { drehen: scan, gesehen: frueh }, "Gedreht wird auf den Scan, der die Wette entscheidet, nicht auf den neuesten");
+    assert.deepEqual(kesselSchritt(wette, [spaeter, frueh, scan, noch], scan, { schautZu: true, nachDrehung: true }), { drehen: 0, gesehen: scan }, "Nach der Drehung bleibt der Kessel auf seiner Zahl");
+    assert.deepEqual(kesselSchritt(wette, [spaeter, frueh, scan, noch], scan, { schautZu: true }), { drehen: 0, gesehen: noch }, "Beim nächsten Hinschauen steht der Rest da");
+    // Zwei Namen auf einem Handy, zwei entscheidende Scans: erst der frühere, dann der spätere
+    const zwei = [r(0, richtig), r(70000, falsch)];
+    assert.deepEqual(kesselSchritt(zwei, [scan, noch], 0, { schautZu: true }), { drehen: scan, gesehen: 0 });
+    assert.deepEqual(kesselSchritt(zwei, [scan, noch], scan, { schautZu: true, nachDrehung: true }), { drehen: noch, gesehen: scan });
+    // Ohne Wette: Ein gerade hereinkommender Scan dreht für Zuschauer, ein alter steht gleich da
+    assert.deepEqual(kesselSchritt([], [frueh, scan], frueh, { schautZu: true, live: scan }), { drehen: scan, gesehen: frueh });
+    assert.deepEqual(kesselSchritt([], [frueh, scan], frueh, { schautZu: false, live: scan }), { drehen: 0, gesehen: scan });
+    assert.deepEqual(kesselSchritt([], [frueh, scan], 0, { schautZu: true }), { drehen: 0, gesehen: scan });
+  }
 
   // Wettkonten aus dem Speicher des Handys: mehrere Namen, nach zwölf Stunden Pause weg, Kaputtes fliegt raus
   const gespeichert = (name, mehr = {}) => ({ name, basis: 4, wetten: [], zuletzt: jetzt - 1000, ...mehr });
