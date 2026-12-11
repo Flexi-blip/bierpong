@@ -313,4 +313,11 @@ function abprall(b, wo, zufall = Math.random) {
   return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+// iOS zeichnet in der installierten App zeitweise unten einen Streifen nicht. So hoch ist er: Bildschirmhöhe minus Unterkante
+// der Leiste. 0, wenn alles stimmt oder die Messung nicht dazu passt (quer, Fenster auf dem iPad).
+function fehlenderStreifen(schirmHoch, leisteUnten, hochkant) {
+  const fehlt = Math.round(schirmHoch - leisteUnten);
+  return hochkant && fehlt > 0 && fehlt < 90 ? fehlt : 0;
+}
+
+if (typeof module !== "undefined") module.exports = { fehlenderStreifen, zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };

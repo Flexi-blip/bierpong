@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU, TEAMNAMEN } = require("./karten.js");
-const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
+const { fehlenderStreifen, zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -359,5 +359,13 @@ assert.equal(sieger({ ...t, tipps: { ...t.tipps, "1-0": "Z" } }, 1, 0), null, "U
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "manifest.webmanifest"), "utf8"));
   for (const icon of manifest.icons) assert.ok(liste.includes(icon.src), `Icon ${icon.src} fehlt offline`);
 }
+
+// Streifen, den iOS in der installierten App unten nicht zeichnet
+assert.equal(fehlenderStreifen(852, 852, true), 0, "Leiste am Rand: nichts fehlt");
+assert.equal(fehlenderStreifen(852, 793, true), 59, "Leiste hängt um die Statusleiste zu hoch");
+assert.equal(fehlenderStreifen(852, 792.6, true), 59);
+assert.equal(fehlenderStreifen(852, 393, false), 0, "quer wird nicht gemessen");
+assert.equal(fehlenderStreifen(1366, 600, true), 0, "Fenster auf dem iPad ist kein Streifen");
+assert.equal(fehlenderStreifen(852, 900, true), 0);
 
 console.log("Alles in Ordnung.");
