@@ -252,10 +252,11 @@ for (const stufe of Object.keys(STUFEN))
 }
 
 // Gescannter Code: Nur das Kürzel einer bekannten Kategorie zählt, alles andere wird abgelehnt
-assert.equal(kategorieAusCode("https://flexi-blip.github.io/bierpong/?k=t", KATEGORIEN), "t");
-assert.equal(kategorieAusCode("https://flexi-blip.github.io/bierpong/?p=david", KATEGORIEN), null);
-assert.equal(kategorieAusCode("https://flexi-blip.github.io/bierpong/?k=toString", KATEGORIEN), null);
-assert.equal(kategorieAusCode("https://flexi-blip.github.io/bierpong/?k=", KATEGORIEN), null);
+assert.equal(kategorieAusCode("https://davidpong.de/?k=t", KATEGORIEN), "t");
+assert.equal(kategorieAusCode("https://flexi-blip.github.io/bierpong/?k=t", KATEGORIEN), "t", "Sticker mit der alten Adresse gelten im Scanner weiter");
+assert.equal(kategorieAusCode("https://davidpong.de/?p=david", KATEGORIEN), null);
+assert.equal(kategorieAusCode("https://davidpong.de/?k=toString", KATEGORIEN), null);
+assert.equal(kategorieAusCode("https://davidpong.de/?k=", KATEGORIEN), null);
 assert.equal(kategorieAusCode("https://boese.example/?k=s", KATEGORIEN), "s", "Fremde Adresse: Es zählt nur das Kürzel, geöffnet wird die eigene Seite");
 assert.equal(kategorieAusCode("javascript:alert(1)//?k=s", KATEGORIEN), null);
 assert.equal(kategorieAusCode("WIFI:S:Party;;", KATEGORIEN), null);

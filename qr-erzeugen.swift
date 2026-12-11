@@ -3,7 +3,7 @@
 import CoreImage
 import Foundation
 
-let basis = "https://flexi-blip.github.io/bierpong/"
+let basis = "https://davidpong.de/"
 let codes = ["s": "?k=s", "t": "?k=t", "c": "?k=c", "k": "?k=k", "start": "", "david": "?p=david", "leiter": "?p=spielleiter"]
 let rand = 4 // weiße Ruhezone in Modulen, wie der QR-Standard sie verlangt
 

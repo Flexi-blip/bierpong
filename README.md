@@ -2,7 +2,7 @@
 
 Bierpong mit Kartenstickern. Jeder Becher trägt einen QR-Code. Wer getroffen wird, scannt ihn und zieht eine Karte.
 
-Spielen: https://flexi-blip.github.io/bierpong/
+Spielen: https://davidpong.de/
 
 ## Was wo liegt
 
@@ -21,7 +21,7 @@ Spielen: https://flexi-blip.github.io/bierpong/
 
 ## Karten ändern
 
-Alle Karten stehen in `karten.js`, unter `KATEGORIEN`. Jede Karte ist eine Zeile nach dem Muster `["Titel", "Was passiert."],`. Zeile ändern, löschen oder eine neue einfügen, speichern, hochladen. Die Sticker bleiben gültig, weil der QR-Code nur die Kategorie enthält und nicht die einzelne Karte.
+Alle Karten stehen in `karten.js`, unter `KATEGORIEN`. Jede Karte ist eine Zeile nach dem Muster `["Titel", "Was passiert."],`. Zeile ändern, löschen oder eine neue einfügen, speichern, hochladen (siehe „Hochladen“). Die Sticker bleiben gültig, weil der QR-Code nur die Kategorie enthält und nicht die einzelne Karte.
 
 Schlücke stehen als Zahl in geschweiften Klammern: Aus `{2}` wird auf der Karte „2 Schlücke“, aus `{1}` „einen Schluck“. Der Härtegrad rechnet diese Zahlen um.
 
@@ -96,6 +96,10 @@ Blatt 1 enthält 20 Becher-Sticker für beide Tischseiten und die Geschenkkarte 
 
 Becher werden nass, deshalb die Sticker mit klarem Klebeband überkleben, wenn die Etiketten nicht wasserfest sind.
 
+## Hochladen
+
+Die Seite liegt auf einem eigenen Server. Änderungen committen, dann `sh server/ausrollen.sh` ausführen: Das Skript lässt den Selbsttest laufen und lädt die Dateien der Seite hoch. Der Ordner `server/` mit dem Skript und den Einstellungen des Servers liegt nur lokal und nicht in diesem Repository.
+
 ## Die Adresse darf sich nicht ändern
 
-Die Adresse der Seite steckt in jedem gedruckten QR-Code. Wird dieses Repository umbenannt, verschoben oder gelöscht, führen alle alten Sticker ins Leere. Für eine neue Adresse die Zeile `basis` in `qr-erzeugen.swift` anpassen, `swift qr-erzeugen.swift` ausführen und alle Sticker neu drucken.
+Die Adresse `davidpong.de` steckt in jedem gedruckten QR-Code. Läuft die Domain aus oder zeigt sie nicht mehr auf den Server, führen alle Sticker ins Leere. Für eine neue Adresse die Zeile `basis` in `qr-erzeugen.swift` anpassen, `swift qr-erzeugen.swift` ausführen und alle Sticker neu drucken.
