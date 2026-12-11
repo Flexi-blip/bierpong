@@ -715,7 +715,7 @@ function teamsStarten() {
   $("m-groesse").append(...groessen);
 
   function chip(name) {
-    if (!leiter) return el("li", {}, name); // nur der Spielleiter trägt aus
+    if (!leiter) return el("li", { class: "nur-name" }, name); // nur der Spielleiter trägt aus
     const raus = el("button", { type: "button", "aria-label": name + " austragen" }, "×");
     raus.disabled = beschaeftigt;
     raus.onclick = async () => {

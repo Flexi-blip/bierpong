@@ -398,6 +398,7 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .spieler { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
 .spieler:empty { display: none; }
 .spieler li { display: flex; align-items: center; min-height: 2.75rem; padding-left: 1rem; border-radius: 1.375rem; background: var(--weiss); color: var(--tinte); font: 700 1.0625rem/1.2 var(--kopf); overflow-wrap: anywhere; }
+.spieler li.nur-name { padding-right: 1rem; } /* ohne das × braucht der Name rechts denselben Rand wie links */
 .spieler button { flex: none; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: none; color: inherit; font: 400 1.5rem/1 system-ui, sans-serif; cursor: pointer; }
 .spieler button:disabled { opacity: .4; cursor: default; }
 /* Beim Einteilen von Hand ist der ganze Name der Knopf */
