@@ -439,7 +439,9 @@ function turnierStarten() {
         if (r === 0 && b === null) { runde.append(el("p", { class: "freilos" }, "Freilos für " + a)); continue; }
         const knopf = (name, i) => {
           const platz = `${r}-${m}-${i}`;
-          const btn = el("button", { type: "button", class: "team", "data-platz": platz, "aria-pressed": name !== null && name === gewinner }, name ?? "noch offen");
+          // Geloste Teams heißen „Name (wer drin ist)“: der Name groß, die Mitglieder klein darunter
+          const [kopf, mitglieder] = name === null ? ["noch offen", ""] : teamTeile(name);
+          const btn = el("button", { type: "button", class: "team", "data-platz": platz, "aria-pressed": name !== null && name === gewinner }, kopf, ...(mitglieder ? [" ", el("span", {}, mitglieder)] : []));
           btn.disabled = a === null || b === null;
           btn.onclick = () => {
             const neu = setzeSieger(t, r, m, name);
@@ -562,7 +564,7 @@ function teamsStarten() {
       const { namen, teams, geaendert } = stand, imTeam = new Set((teams ?? []).flat().map(name => name.toLowerCase()));
       const rest = namen.filter(name => !imTeam.has(name.toLowerCase()));
       $("m-titel").textContent = teams ? "Teams" : !namen.length ? "Noch niemand dabei" : namen.length === 1 ? "1 ist dabei" : namen.length + " sind dabei";
-      $("m-teams").replaceChildren(...(teams ?? []).map((team, i) => el("section", { class: "mannschaft" }, el("h3", {}, "Team " + (i + 1)), el("ul", { class: "spieler" }, ...team.map(chip)))));
+      $("m-teams").replaceChildren(...(teams ?? []).map((team, i) => el("section", { class: "mannschaft" }, el("h3", {}, stand.teamnamen[i]), el("ul", { class: "spieler" }, ...team.map(chip)))));
       $("m-rest-titel").hidden = !teams || !rest.length;
       $("m-liste").replaceChildren(...rest.map(chip));
       groessen.forEach((knopf, i) => knopf.setAttribute("aria-pressed", i + 2 === groesse));
@@ -610,7 +612,9 @@ function teamsStarten() {
     if (stand.teams && !confirm("Neu auslosen? Die jetzigen Teams gelten dann nicht mehr.")) return;
     $("m-los").disabled = true;
     await lesen(); // erst nachsehen, ob sich gerade noch jemand eingetragen hat
-    if (stand.namen.length < 2 || !await senden({ art: "los", teams: losen(stand.namen, groesse) })) return malen();
+    const teams = stand.namen.length < 2 ? [] : losen(stand.namen, groesse);
+    // Jedes Team bekommt einen gewürfelten Namen aus karten.js. Er steht in der Nachricht, damit alle Handys denselben zeigen.
+    if (!teams.length || !await senden({ art: "los", teams, namen: mischen(TEAMNAMEN).slice(0, teams.length) })) return malen();
     $("m-titel").focus({ preventScroll: true });
     $("m-titel").scrollIntoView({ block: "start", behavior: ruhig ? "auto" : "smooth" });
   };
@@ -619,7 +623,7 @@ function teamsStarten() {
     const laeuft = lies("bierpong-turnier") || turnierStand([...bekannt.values()], Date.now())?.t;
     if (laeuft && !confirm("Es gibt schon einen Turnierplan. Durch einen neuen ersetzen? Das gilt für alle Handys.")) return;
     try {
-      sessionStorage.setItem("bierpong-turnier-neu", JSON.stringify(stand.teams.map(teamName))); // die Turnierseite macht daraus den Plan
+      sessionStorage.setItem("bierpong-turnier-neu", JSON.stringify(stand.teams.map((team, i) => teamName(stand.teamnamen[i], team)))); // die Turnierseite macht daraus den Plan
       location.href = "?p=turnier";
     } catch {
       $("m-status").textContent = "Das geht in diesem Browserfenster nicht. Trag die Teams im Turnierplan von Hand ein.";

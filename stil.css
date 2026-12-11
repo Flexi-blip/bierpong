@@ -270,7 +270,7 @@ textarea, input {
 /* ---------- Spielleiter: drei Stufen untereinander ---------- */
 .stufen { display: grid; gap: .75rem; margin-bottom: 1rem; }
 .stufen .team { border-top: var(--linie); border-radius: .75rem; }
-.stufen .team span { display: block; font: 400 .9375rem/1.3 system-ui, sans-serif; }
+.team span { display: block; font: 400 .9375rem/1.3 system-ui, sans-serif; } /* zweite Zeile: was die Stufe bedeutet oder wer im Team ist */
 #spielleiter .knopf + .fehler, #spielleiter .knopf + .fehler + p { margin-top: 1rem; }
 .klein { font-size: .9375rem; }
 

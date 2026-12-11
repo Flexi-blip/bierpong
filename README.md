@@ -49,7 +49,7 @@ Der Stand der Runde liegt beim kostenlosen Nachrichtendienst ntfy.sh unter der A
 
 Das Spiel geht mit einem Handy für alle, einem pro Team oder jeder mit seinem. Alle Handys zeigen denselben Stand.
 
-Auf der Seite „Teams auslosen“ (`?p=teams`) trägt jeder einen Namen ein, auch mehrere vom selben Handy. Die Liste füllt sich auf allen Handys von selbst. Ein Handy wählt 2er- oder 3er-Teams und lost aus, das Ergebnis steht sofort bei allen. Geht die Zahl nicht auf, werden die Teams so gleich wie möglich: Bei 2er-Teams und ungerader Zahl gibt es ein 3er-Team, allein spielt niemand. Wer sich nach der Auslosung einträgt, steht unter „Noch ohne Team“, bis neu gelost wird.
+Auf der Seite „Teams auslosen“ (`?p=teams`) trägt jeder einen Namen ein, auch mehrere vom selben Handy. Die Liste füllt sich auf allen Handys von selbst. Ein Handy wählt 2er- oder 3er-Teams und lost aus, das Ergebnis steht sofort bei allen. Jedes Team bekommt dabei einen zufälligen Namen aus der Liste `TEAMNAMEN` in `karten.js`, dahinter steht, wer drin ist. Geht die Zahl nicht auf, werden die Teams so gleich wie möglich: Bei 2er-Teams und ungerader Zahl gibt es ein 3er-Team, allein spielt niemand. Wer sich nach der Auslosung einträgt, steht unter „Noch ohne Team“, bis neu gelost wird.
 
 „Turnier mit diesen Teams starten“ macht aus den Teams den K.-o.-Plan. Das ist freiwillig: Im Turnierplan (`?p=turnier`) lassen sich Teams auch von Hand eintragen. Der Plan steht auf jedem Handy, das die Seite öffnet, und jedes Handy kann Sieger antippen. Tippen zwei Handys fast gleichzeitig, zeigen danach alle denselben Plan, aber einer der beiden Tipps kann fehlen und muss noch einmal getippt werden.
 

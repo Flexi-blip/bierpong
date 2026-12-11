@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
-const { KATEGORIEN, AUFBAU } = require("./karten.js");
-const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, teamAnzahl, losen, teamName } = require("./logik.js");
+const { KATEGORIEN, AUFBAU, TEAMNAMEN } = require("./karten.js");
+const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -75,7 +75,7 @@ for (const stufe of Object.keys(STUFEN))
   let nr = 0;
   const n = (inhalt, alter = 60) => ({ id: "n" + nr++, time: sek - alter, event: "message", topic: "t", message: typeof inhalt === "string" ? inhalt : JSON.stringify(inhalt) });
   const dabei = (name, alter, z) => n({ art: "dabei", name, z }, alter), raus = (name, alter, z) => n({ art: "raus", name, z }, alter);
-  assert.deepEqual(teamsStand([], jetzt), { namen: [], teams: null, geaendert: false });
+  assert.deepEqual(teamsStand([], jetzt), { namen: [], teams: null, teamnamen: null, geaendert: false });
   // Namen: gekürzt, aufgeräumt, nur Text
   assert.equal(gueltigerName("  Anna   Lena \n"), "Anna Lena");
   assert.equal(gueltigerName("x".repeat(40)).length, NAME_LAENGE);
@@ -96,14 +96,18 @@ for (const stufe of Object.keys(STUFEN))
   assert.equal(teamsStand([dabei("<img src=x onerror=alert(1)>", 5)], jetzt).namen[0], "<img src=x onerr", "Namen bleiben Text und werden gekürzt");
   assert.equal(teamsStand(Array.from({ length: 60 }, (_, i) => dabei("Gast " + i, 100 - i)), jetzt).namen.length, SPIELER_MAX, "Die Liste ist begrenzt");
   // Auslosung: gilt für alle, merkt Änderungen danach, „leer“ wischt alles weg
-  const los = (teams, alter, z) => n({ art: "los", teams, z }, alter);
-  const gelost = [dabei("Anna", 50), dabei("Ben", 40), dabei("Cem", 30), dabei("Dana", 20), los([["Anna", "Dana"], ["Ben", "Cem"]], 10)];
-  assert.deepEqual(teamsStand(gelost, jetzt), { namen: ["Anna", "Ben", "Cem", "Dana"], teams: [["Anna", "Dana"], ["Ben", "Cem"]], geaendert: false });
+  const los = (teams, alter, z, namen) => n({ art: "los", teams, namen, z }, alter);
+  const gelost = [dabei("Anna", 50), dabei("Ben", 40), dabei("Cem", 30), dabei("Dana", 20), los([["Anna", "Dana"], ["Ben", "Cem"]], 10, 0, ["Zielwasser", "  Rerack "])];
+  assert.deepEqual(teamsStand(gelost, jetzt), { namen: ["Anna", "Ben", "Cem", "Dana"], teams: [["Anna", "Dana"], ["Ben", "Cem"]], teamnamen: ["Zielwasser", "Rerack"], geaendert: false });
+  // Teamnamen: fehlen sie oder taugen sie nicht, heißen die Teams einfach durchnummeriert
+  for (const namen of [undefined, "x", ["Zielwasser"], ["Zielwasser", ""], ["Zielwasser", 5], ["Zielwasser", "zielwasser"], ["a", "b", "c"]])
+    assert.deepEqual(teamsStand([los([["Anna", "Dana"], ["Ben", "Cem"]], 10, 0, namen)], jetzt).teamnamen, ["Team 1", "Team 2"], `Teamnamen ${JSON.stringify(namen)}`);
+  assert.equal(teamsStand([los([["Anna"], ["Ben"]], 10, 0, ["x".repeat(50), "<b>y</b>"])], jetzt).teamnamen[0].length, TEAMNAME_LAENGE);
   assert.equal(teamsStand([...gelost, dabei("Eve", 5)], jetzt).geaendert, true, "Nachzügler");
   assert.equal(teamsStand([...gelost, raus("Ben", 5)], jetzt).geaendert, true, "Abgang");
   assert.equal(teamsStand([...gelost, raus("Ben", 5), dabei("ben", 4)], jetzt).geaendert, false);
   assert.deepEqual(teamsStand([...gelost, los([["Anna", "Ben"], ["Cem", "Dana"]], 5)], jetzt).teams, [["Anna", "Ben"], ["Cem", "Dana"]], "Die neueste Auslosung gilt");
-  assert.deepEqual(teamsStand([...gelost, n({ art: "leer" }, 5), dabei("Finn", 2)], jetzt), { namen: ["Finn"], teams: null, geaendert: false });
+  assert.deepEqual(teamsStand([...gelost, n({ art: "leer" }, 5), dabei("Finn", 2)], jetzt), { namen: ["Finn"], teams: null, teamnamen: null, geaendert: false });
   for (const kaputt of [[["Anna"]], "x", [["Anna"], "Ben"], [["Anna"], []], [["Anna", "anna"], ["Ben"]], [["A", "B", "C", "D", "E"], ["F"]], Array.from({ length: 41 }, (_, i) => ["T" + i])])
     assert.equal(teamsStand([los(kaputt, 5)], jetzt).teams, null, `Auslosung ${JSON.stringify(kaputt).slice(0, 60)}`);
 
@@ -118,9 +122,19 @@ for (const stufe of Object.keys(STUFEN))
     assert.ok(tischEreignis(n({ art: "los", teams }), jetzt), "Jede eigene Auslosung muss die Prüfung bestehen");
   }
   assert.deepEqual(losen(["a", "b", "c", "d"], 2, () => 0), losen(["a", "b", "c", "d"], 2, () => 0), "Gleicher Zufall, gleiche Teams");
-  assert.equal(teamName(["Anna"]), "Anna");
-  assert.equal(teamName(["Anna", "Ben"]), "Anna & Ben");
-  assert.equal(teamName(["Anna", "Ben", "Cem"]), "Anna, Ben & Cem");
+  // Teamnamen: genug für die größte Runde, jeder gültig und keiner doppelt; im Turnierplan steht dahinter, wer drin ist
+  assert.ok(TEAMNAMEN.length >= SPIELER_MAX / 2, "Zu wenige Teamnamen für 40 Spieler in 2er-Teams");
+  for (const name of TEAMNAMEN) assert.equal(gueltigerName(name, TEAMNAME_LAENGE), name, `Teamname „${name}“ ist zu lang oder hat Leerraum am Rand`);
+  assert.equal(new Set(TEAMNAMEN.map(name => name.toLowerCase())).size, TEAMNAMEN.length, "Doppelter Teamname");
+  assert.equal(teamName("Zielwasser", ["Anna"]), "Zielwasser (Anna)");
+  assert.equal(teamName("Zielwasser", ["Anna", "Ben"]), "Zielwasser (Anna & Ben)");
+  assert.equal(teamName("Zielwasser", ["Anna", "Ben", "Cem"]), "Zielwasser (Anna, Ben & Cem)");
+  assert.deepEqual(teamTeile("Zielwasser (Anna, Ben & Cem)"), ["Zielwasser", "Anna, Ben & Cem"]);
+  assert.deepEqual(teamTeile("Zielwasser (A (b) & C)"), ["Zielwasser", "A (b) & C"]);
+  assert.deepEqual(teamTeile("Pongstars"), ["Pongstars", ""], "Von Hand eingetragene Teams bleiben, wie sie sind");
+  // Der längste mögliche Name passt noch in den geteilten Turnierplan
+  const lang = teamName("x".repeat(TEAMNAME_LAENGE), ["y".repeat(NAME_LAENGE), "z".repeat(NAME_LAENGE), "w".repeat(NAME_LAENGE)]);
+  assert.ok(gueltigesTurnier(neuesTurnier([lang, "Team B"])), `Zu lang für den Turnierplan: ${lang.length} Zeichen`);
 
   // Geteilter Turnierplan: Der neueste gültige gilt, auch „gelöscht“; Kaputtes kommt nicht durch
   const plan = neuesTurnier(["Anna & Ben", "Cem & Dana", "Eve & Finn"]);
