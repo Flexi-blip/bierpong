@@ -296,6 +296,8 @@ html.zieht::view-transition-new(karte) { animation: austeilen .42s .1s cubic-bez
 ::view-transition-group(leiste), ::view-transition-new(leiste) { animation: none; }
 ::view-transition-new(leiste) { mix-blend-mode: normal; }
 ::view-transition-old(leiste) { display: none; }
+/* Beim Seitenwechsel gehören Namen und Turnierknöpfe zur Seite, ihre eigenen Übergänge gelten erst danach (app.js). */
+html.wechsel :is(.spieler li, .team) { view-transition-name: none !important; }
 
 /* ---------- Turnierplan ---------- */
 label { display: block; margin-bottom: .5rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; }

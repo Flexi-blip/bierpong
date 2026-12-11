@@ -20,6 +20,15 @@ const sanft = aendern => {
   if (!document.startViewTransition || ruhig) return aendern();
   document.startViewTransition(aendern).ready.catch(() => {}); // lässt der Browser den Übergang aus, ist die Seite trotzdem aktuell
 };
+// Namen und Turnierknöpfe haben eigene Übergänge fürs Auslosen und Weiterkommen. Beim Seitenwechsel würden sie damit
+// einzeln ein- und ausblenden und flackern: Solange gehören sie zur Seite (html.wechsel in stil.css).
+const alsSeite = e => {
+  if (!e.viewTransition) return;
+  document.documentElement.classList.add("wechsel");
+  e.viewTransition.finished.catch(() => {}).then(() => document.documentElement.classList.remove("wechsel"));
+};
+addEventListener("pageswap", alsSeite);
+addEventListener("pagereveal", alsSeite);
 
 // ---------- Ton: ein kurzes „Pock“ wie von einem Tischtennisball ----------
 let ton; // entsteht erst bei der ersten Berührung des Balls, vorher erlaubt der Browser keinen Ton
