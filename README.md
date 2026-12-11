@@ -8,11 +8,11 @@ Spielen: https://flexi-blip.github.io/bierpong/
 
 | Datei | Inhalt |
 |---|---|
-| `index.html` | Die Ansichten: Regeln mit Wurffeld, Karte, Teams auslosen, Turnierplan, Widmung, Spielleiter-Seite, Scanner |
+| `index.html` | Die Ansichten: Regeln mit Wurffeld, Karte, Teams auslosen, Turnierplan, Wettbüro, Widmung, Spielleiter-Seite, Scanner |
 | `karten.js` | Alle Kartentexte und der Becheraufbau |
 | `stil.css` | Das ganze Aussehen |
-| `app.js` | Oberfläche: Ballwurf, Kartenziehen, Scanner, Härtegrad, Teams auslosen, Turnierplan, Töne |
-| `logik.js`, `test.js` | Rechenregeln (Kartenstapel, Härtegrad, Anmeldung und Teams, Turnierbaum, Ballflug) und ihr Selbsttest |
+| `app.js` | Oberfläche: Ballwurf, Kartenziehen, Scanner, Härtegrad, Teams auslosen, Turnierplan, Wettbüro, Töne |
+| `logik.js`, `test.js` | Rechenregeln (Kartenstapel, Härtegrad, Anmeldung und Teams, Turnierbaum, Wetten, Ballflug) und ihr Selbsttest |
 | `druck.html` | Sticker für Etikettenbögen: Becher, Regeln, Spielleiter und Geschenkkarte |
 | `qr/`, `qr-erzeugen.swift` | Die sieben QR-Codes und das Skript, das sie erzeugt (nur auf dem Mac) |
 | `fremd/` | Die Bibliothek jsQR mit ihrer Lizenz. Sie liest QR-Codes auf Handys ohne eingebauten Leser, etwa iPhones |
@@ -29,7 +29,30 @@ Nach einer Änderung prüft `node test.js`, ob alles noch stimmt.
 
 ## Zuschauer-Karten
 
-Wer gerade nicht spielt, zieht auf der Startseite eine Zuschauer-Karte (`?k=z`), eine pro Spiel: Wetten mit anderen Zuschauern und auf die Spieler. Sie liegen auf keinem Becher und haben keinen Sticker. Der Härtegrad der Runde gilt auch für sie.
+Wer gerade nicht spielt und kein Handy fürs Wettbüro hat, zieht auf der Startseite eine Zuschauer-Karte (`?k=z`), eine pro Spiel: Wetten mit anderen Zuschauern und auf die Spieler. Sie liegen auf keinem Becher und haben keinen Sticker. Der Härtegrad der Runde gilt auch für sie.
+
+## Wettbüro
+
+Im Wettbüro (`?p=wetten`, Knopf „Wettbüro für Zuschauer“ auf der Startseite) wetten alle, die gerade nicht werfen. Ein Handy reicht für mehrere Leute: Jeder trägt seinen Namen ein, bis zu acht pro Handy.
+
+**Treffer-Wette.** Fällt in den nächsten Minuten ein Becher? Ein Tipp setzt die Wette, danach tippt niemand mehr etwas an:
+
+- Als Treffer zählt jeder gescannte Becher. Die Kartenseite meldet ihn von selbst, wenn sie über einen Sticker, den Scanner der Seite oder dort über die Becherfarbe geöffnet wird. Nicht als Treffer zählen Neuladen, die Zurück-Taste, Zuschauer-Karten und Becher, die auf der Startseite angetippt oder mit dem Ball getroffen werden.
+- Wird im Zeitfenster ein Becher gescannt, gewinnt „Ein Becher fällt“ sofort. Läuft die Zeit ohne Scan ab, gewinnt „Kein Becher fällt“.
+- Die Wette zählt erst 20 Sekunden nach dem Setzen. Sonst würde jeder auf den Treffer setzen, den er gerade gesehen hat und der gleich gescannt wird.
+- Punkte und Schlücke stehen in `WETT_ZEITEN` in `logik.js`: je kürzer die Zeit, desto mehr bringt „fällt“, je länger, desto mehr bringt „fällt nicht“. Nach 3 Gewinnen in Folge zählt der nächste doppelt, nach 6 dreifach. Die Schlücke richten sich nach dem Härtegrad der Runde.
+- Wetten und Konten liegen nur auf dem Handy. Gespeichert wird nie das Ergebnis, sondern nur die Wette und die Zeiten der Scans. Kommt ein Scan verspätet an, stimmt die Abrechnung danach trotzdem.
+
+**Siegerwette.** Wer einen Namen eingetragen hat, setzt 1 bis 5 Schlücke auf ein Team in einem offenen Spiel des Turnierplans. Pro Name und Spiel zählt die erste Wette. Tippt jemand im Turnierplan den Sieger an, rechnet jedes Handy von selbst ab: Verlierer trinken ihren Einsatz, Gewinner verteilen ihn und bekommen doppelt so viele Punkte. Jeder Turnierplan trägt dafür eine zufällige Kennung, damit ein neues Turnier keine alten Wetten erbt.
+
+**Wettkönig.** Die Rangliste zählt die Punkte aus beiden Wetten. Die Punkte der Treffer-Wette trägt jeder mit „Punkte für alle eintragen“ ein, mit jeder Siegerwette gehen sie automatisch mit.
+
+Grenzen:
+
+- Scannt jemand ohne Empfang, kommt der Treffer nicht an und zählt für keine Wette.
+- Das System weiß nicht, welches Team getroffen hat, nur dass ein Becher gescannt wurde. Es zählt der Moment des Scannens, nicht der des Wurfs.
+- Jeder gescannte Becher, jede Siegerwette und jedes Eintragen der Punkte ist eine Nachricht auf dem Kanal `TISCH` und zählt zu den 250 am Tag (siehe unten). Ein Spiel hat höchstens 19 Treffer.
+- Wer wettet, wird nur am Namen erkannt. Namen, Wetten und Punkte sind wie die Anmeldungen öffentlich lesbar.
 
 ## Offline und Aktualisierungen
 

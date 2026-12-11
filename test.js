@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU, ZUSCHAUER, TEAMNAMEN } = require("./karten.js");
-const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
+const { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -153,6 +153,103 @@ for (const stufe of Object.keys(STUFEN))
     { runde1: [["a", 5]] }, { runde1: [["a", "x".repeat(81)]] }, { runde1: [["a", null]] }])
     assert.equal(gueltigesTurnier(kaputt), null, `Turnier ${JSON.stringify(kaputt)?.slice(0, 50)}`);
   for (let teams = 2; teams <= 32; teams++) assert.ok(gueltigesTurnier(neuesTurnier(Array.from({ length: teams }, (_, i) => "Team " + i))), `Eigenes Turnier mit ${teams} Teams`);
+  // Die Kennung eines Plans überlebt das Teilen, Unsinn als Kennung nicht
+  assert.equal(gueltigesTurnier({ ...plan, id: "abc123" }).id, "abc123");
+  assert.equal(setzeSieger({ ...plan, id: "abc123" }, 0, 1, "Cem & Dana").id, "abc123");
+  for (const kaputt of [undefined, null, 7, "", "ABC", "a b", "x".repeat(13), ["a"], "<b>"]) assert.ok(!("id" in gueltigesTurnier({ ...plan, id: kaputt })), `Plan-Kennung ${JSON.stringify(kaputt)}`);
+
+  // Treffer-Wette auf Zeit: Ein gescannter Becher im Zeitfenster entscheidet, sonst der Ablauf. Niemand tippt ein Ergebnis an.
+  const MIN = 60000, t0 = jetzt - 30 * MIN, w = (ab, minuten, ja) => ({ t: t0 + ab, minuten, ja });
+  const aus = (wetten, treffer, wann) => wurfStand(wetten, treffer.map(z => t0 + z), t0 + wann).liste.map(e => e.aus);
+  assert.deepEqual(wurfStand([], [], jetzt, 7), { punkte: 7, serie: 0, liste: [] });
+  // „Ein Becher fällt in 1 Minute“: läuft, bis ein Scan kommt oder Zeit und Karenz um sind
+  assert.deepEqual(aus([w(0, 1, true)], [], WETT_VORLAUF + MIN + WETT_KARENZ - 1), [null], "Vor Ende der Karenz ist nichts entschieden");
+  assert.deepEqual(aus([w(0, 1, true)], [], WETT_VORLAUF + MIN + WETT_KARENZ), [false]);
+  assert.deepEqual(aus([w(0, 1, true)], [WETT_VORLAUF], WETT_VORLAUF + 1), [true], "Ein Scan entscheidet sofort");
+  assert.deepEqual(aus([w(0, 1, true)], [WETT_VORLAUF + MIN], 10 * MIN), [true], "Letzter Moment zählt noch");
+  assert.deepEqual(aus([w(0, 1, true)], [WETT_VORLAUF + MIN + 1], 10 * MIN), [false], "Zu spät gescannt");
+  assert.deepEqual(aus([w(0, 1, true)], [WETT_VORLAUF - 1, -5000], 10 * MIN), [false], "Ein Treffer, den man beim Setzen schon gesehen hat, zählt nicht");
+  // „Kein Becher fällt“: genau andersherum
+  assert.deepEqual(aus([w(0, 2, false)], [], WETT_VORLAUF + 2 * MIN), [null]);
+  assert.deepEqual(aus([w(0, 2, false)], [], WETT_VORLAUF + 2 * MIN + WETT_KARENZ), [true]);
+  assert.deepEqual(aus([w(0, 2, false)], [WETT_VORLAUF + 5000], WETT_VORLAUF + 6000), [false]);
+  // Kommt ein Scan verspätet an, dreht sich die Abrechnung, und alles danach rechnet mit
+  const zwei = [w(0, 1, true), w(5 * MIN, 1, true)];
+  assert.deepEqual(wurfStand(zwei, [t0 + 5 * MIN + 30000], jetzt).liste.map(e => [e.aus, e.punkte]), [[false, 0], [true, 5]]);
+  assert.deepEqual(wurfStand(zwei, [t0 + 30000, t0 + 5 * MIN + 30000], jetzt), { punkte: 10, serie: 2, liste: [
+    { ...zwei[0], ab: zwei[0].t + WETT_VORLAUF, bis: zwei[0].t + WETT_VORLAUF + MIN, aus: true, fach: 1, punkte: 5, verteilen: 3, trinken: 0 },
+    { ...zwei[1], ab: zwei[1].t + WETT_VORLAUF, bis: zwei[1].t + WETT_VORLAUF + MIN, aus: true, fach: 1, punkte: 5, verteilen: 3, trinken: 0 }] });
+  // Nur die letzte Wette kann noch laufen. Ältere sind entschieden, auch wenn die Uhr des Handys gerade nichts hergibt
+  // (direkt nach dem Öffnen der Seite rechnet es vorsichtig mit „noch keine Zeit vergangen“): Sonst springen Punkte und Serie.
+  assert.deepEqual(wurfStand([w(0, 2, false), w(5 * MIN, 1, true)], [t0 + 5 * MIN + 30000], 0).liste.map(e => [e.aus, e.punkte]), [[true, 4], [true, 5]]);
+  assert.deepEqual(wurfStand([w(0, 2, false), w(5 * MIN, 1, true)], [], 0).liste.map(e => e.aus), [true, null]);
+  // Auszahlung: je kürzer die Zeit, desto mehr für „fällt“, je länger, desto mehr für „fällt nicht“. Verloren kostet 1 oder 2 Schlücke.
+  const zahlt = (minuten, ja) => { const e = wurfStand([w(0, minuten, ja)], ja ? [t0 + 30000] : [], jetzt).liste[0]; return [e.punkte, e.verteilen]; };
+  assert.deepEqual([1, 2, 5].map(m => zahlt(m, true)), [[5, 3], [3, 2], [1, 1]]);
+  assert.deepEqual([1, 2, 5].map(m => zahlt(m, false)), [[2, 1], [4, 2], [8, 4]]);
+  assert.deepEqual([true, false].map(ja => wurfStand([w(0, 1, ja)], ja ? [] : [t0 + 30000], jetzt).liste[0]).map(e => [e.aus, e.punkte, e.verteilen, e.trinken]), [[false, 0, 0, 1], [false, 0, 0, 2]]);
+  assert.deepEqual(Object.keys(WETT_ZEITEN), ["1", "2", "5"]);
+  for (const z of Object.values(WETT_ZEITEN)) for (const [punkte, schluecke] of [z.ja, z.nein]) assert.ok(Number.isInteger(punkte) && punkte >= 1 && Number.isInteger(schluecke) && schluecke >= 1);
+  // Felix am 11.12.2026: Ein richtig vorhergesagter Treffer muss deutlich mehr bringen. Mit Serie doppelt und dreifach.
+  assert.ok(zahlt(1, true)[0] >= 5 && zahlt(1, true)[1] >= 3, "Ein vorhergesagter Treffer muss sich lohnen");
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 40].map(serienFach), [1, 1, 1, 2, 2, 2, 3, 3, 3]);
+  const serie = Array.from({ length: 8 }, (_, i) => w(i * 3 * MIN, 1, true)), jedesMal = serie.map(e => e.t + 30000);
+  assert.deepEqual(wurfStand(serie, jedesMal, jetzt).liste.map(e => [e.fach, e.punkte, e.verteilen]), [[1, 5, 3], [1, 5, 3], [1, 5, 3], [2, 10, 6], [2, 10, 6], [2, 10, 6], [3, 15, 9], [3, 15, 9]]);
+  assert.deepEqual(wurfStand(serie, jedesMal, jetzt).punkte, 5 * 3 + 10 * 3 + 15 * 2);
+  const riss = wurfStand(serie, jedesMal.filter((_, i) => i !== 4), jetzt);
+  assert.deepEqual(riss.liste.map(e => e.fach), [1, 1, 1, 2, 2, 1, 1, 1], "Eine verlorene Wette löscht die Serie");
+  assert.deepEqual([riss.punkte, riss.serie], [5 * 3 + 10 + 0 + 5 * 3, 3]);
+  assert.equal(wurfStand([w(0, 1, true)], [], t0 + 1000).liste[0].punkte, 5, "Eine laufende Wette zeigt, was sie bringen würde");
+  // Ein gescannter Becher auf dem Kanal: nur die Zeit des Dienstes zählt, mehr steht nicht drin
+  assert.deepEqual(tischEreignis(n({ art: "treffer", z: 5, zeit: 1, name: "x" }, 20), jetzt), { art: "treffer", zeit: sek - 20, z: 5 });
+  assert.equal(tischEreignis(n({ art: "treffer" }, 13 * 3600), jetzt), null);
+  assert.deepEqual(teamsStand([dabei("Cem", 30), n({ art: "treffer" }, 10)], jetzt).namen, ["Cem"], "Ein Treffer ist keine Anmeldung");
+
+  // Wettkonten aus dem Speicher des Handys: mehrere Namen, nach zwölf Stunden Pause weg, Kaputtes fliegt raus
+  const gespeichert = (name, mehr = {}) => ({ name, basis: 4, wetten: [], zuletzt: jetzt - 1000, ...mehr });
+  assert.deepEqual(gueltigeKonten([gespeichert("Anna", { gemeldet: 3, wetten: [w(MIN, 2, false), w(0, 1, true)] }), gespeichert("Ben")], jetzt), [
+    { name: "Anna", basis: 4, zuletzt: jetzt - 1000, gemeldet: 3, wetten: [w(0, 1, true), w(MIN, 2, false)] }, { name: "Ben", basis: 4, zuletzt: jetzt - 1000, gemeldet: -1, wetten: [] }]);
+  assert.deepEqual(gueltigeKonten([gespeichert("Anna"), gespeichert("anna"), gespeichert(" "), gespeichert("Alt", { zuletzt: jetzt - RUNDEN_DAUER }), gespeichert("Minus", { basis: -1 }),
+    gespeichert("Krumm", { basis: 1.5 }), gespeichert(7), null, "x", gespeichert("Ohne", { wetten: "viele" }), { name: "Früher", punkte: 4, serie: 2, zuletzt: jetzt }], jetzt).map(k => k.name), ["Anna"]);
+  assert.deepEqual(gueltigeKonten([gespeichert("Anna", { wetten: [w(0, 3, true), w(0, "1", true), w(0, [1], true), w(0, 1, "ja"), { t: "x", minuten: 1, ja: true }, null, 5, { ...w(0, 5, false), mehr: "<b>" }] })], jetzt)[0].wetten, [w(0, 5, false)]);
+  for (const kaputt of [null, undefined, "x", {}, 7]) assert.deepEqual(gueltigeKonten(kaputt, jetzt), []);
+  assert.equal(gueltigeKonten(Array.from({ length: 30 }, (_, i) => gespeichert("Gast " + i)), jetzt).length, WETTER_MAX);
+
+  // Siegerwetten auf dem Kanal: Der Name zählt, die erste Wette pro Spiel gilt, abgerechnet wird gegen den letzten Stand des Plans
+  const bahn = { ...neuesTurnier(["A", "B", "C", "D"]), id: "plan1" }; // A-D, B-C
+  const wette = (name, spiel, team, einsatz, alter, mehr = {}) => n({ art: "wette", name, wurf: 0, wette: { plan: "plan1", spiel, team, einsatz, ...mehr.wette }, z: mehr.z, ...mehr.kopf }, alter);
+  const punkte = (name, wurf, alter) => n({ art: "wette", name, wurf }, alter);
+  assert.deepEqual(tischEreignis(wette("Anna", "0-0", "A", 3, 20, { z: 4 }), jetzt), { art: "wette", zeit: sek - 20, z: 4, name: "Anna", wurf: 0, wette: { plan: "plan1", spiel: "0-0", team: "A", einsatz: 3 } });
+  assert.deepEqual(tischEreignis(punkte("Anna", 12, 20), jetzt), { art: "wette", zeit: sek - 20, z: 0, name: "Anna", wurf: 12, wette: null });
+  for (const kaputt of [{ einsatz: 0 }, { einsatz: 6 }, { einsatz: 2.5 }, { einsatz: "3" }, { plan: "" }, { plan: 5 }, { plan: undefined }, { spiel: "0" }, { spiel: 0 }, { spiel: "0-0-0" }, { team: "" }, { team: 5 }, { team: "x".repeat(81) }])
+    assert.equal(tischEreignis(wette("Anna", "0-0", "A", 3, 20, { wette: kaputt }), jetzt).wette, null, `Wette ${JSON.stringify(kaputt)}`);
+  assert.equal(tischEreignis(n({ art: "wette", name: " ", wurf: 3 }), jetzt), null, "Ohne Namen keine Wette");
+  for (const kaputt of [-1, 1.5, "9", 100000, null]) assert.equal(tischEreignis(punkte("Anna", kaputt, 20), jetzt).wurf, 0, `Punkte ${JSON.stringify(kaputt)}`);
+  assert.deepEqual(teamsStand([dabei("Cem", 30), wette("Anna", "0-0", "A", 3, 20), punkte("Ben", 5, 10)], jetzt).namen, ["Cem"], "Wer wettet, steht deshalb nicht auf der Spielerliste");
+
+  const offen = [turnier(bahn, 50, 1), wette("Anna", "0-0", "A", 3, 40), wette("anna", "0-0", "D", 5, 30), wette("Ben", "0-0", "D", 2, 35), punkte("Anna", 7, 5)];
+  assert.deepEqual(wettStand(offen, jetzt), { wetten: [{ wer: "anna", name: "Anna", plan: "plan1", spiel: "0-0", team: "A", einsatz: 3, gewonnen: null }, { wer: "ben", name: "Ben", plan: "plan1", spiel: "0-0", team: "D", einsatz: 2, gewonnen: null }],
+    leute: [{ wer: "anna", name: "Anna", wurf: 7, sieg: 0 }, { wer: "ben", name: "Ben", wurf: 0, sieg: 0 }] }, "Gesetzt ist gesetzt, und der Name zählt ohne Groß und Klein");
+  assert.deepEqual(wettStand([...offen].reverse(), jetzt), wettStand(offen, jetzt), "Die Reihenfolge der Zeilen entscheidet nichts");
+  const entschieden = [...offen, turnier(setzeSieger(bahn, 0, 0, "A"), 20, 2)];
+  assert.deepEqual(wettStand(entschieden, jetzt).wetten.map(w => [w.name, w.gewonnen]), [["Anna", true], ["Ben", false]]);
+  assert.deepEqual(wettStand(entschieden, jetzt).leute.map(l => [l.name, l.wurf, l.sieg]), [["Anna", 7, 6], ["Ben", 0, 0]], "Richtig gesetzt: doppelt so viele Punkte wie Schlücke");
+  assert.deepEqual(wettStand([...entschieden, turnier(setzeSieger(bahn, 0, 0, "D"), 10, 3)], jetzt).wetten.map(w => w.gewonnen), [false, true], "Wird der Sieger korrigiert, dreht sich die Abrechnung");
+  const neuerPlan = [...entschieden, turnier({ ...neuesTurnier(["A", "B", "C", "D"]), id: "plan2" }, 10, 3)];
+  assert.deepEqual(wettStand(neuerPlan, jetzt).leute.map(l => l.sieg), [6, 0], "Ein neues Turnier nimmt gewonnene Punkte nicht weg");
+  assert.deepEqual(wettStand([...neuerPlan, turnier(null, 5, 4)], jetzt).leute.map(l => l.sieg), [6, 0], "Ein gelöschter Plan auch nicht");
+  // Was nicht zählen darf: Freilos, fremdes Team, Spiel außerhalb des Plans, Plan ohne oder mit anderer Kennung
+  const frei = { ...neuesTurnier(["A", "B", "C"]), id: "plan1" }; // A hat ein Freilos, B-C
+  assert.equal(wettAusgang(frei, { spiel: "0-0", team: "A" }), null, "Auf ein Freilos kann niemand wetten");
+  assert.equal(wettAusgang(setzeSieger(bahn, 0, 0, "A"), { spiel: "0-0", team: "B" }), null, "Das Team spielt in diesem Spiel nicht");
+  for (const spiel of ["0-2", "2-0", "9-99", "1-1"]) assert.equal(wettAusgang(setzeSieger(bahn, 0, 0, "A"), { spiel, team: "A" }), null, `Spiel ${spiel} gibt es nicht`);
+  assert.equal(wettAusgang(undefined, { spiel: "0-0", team: "A" }), null);
+  const finale = setzeSieger(setzeSieger(setzeSieger(bahn, 0, 0, "A"), 0, 1, "C"), 1, 0, "C");
+  assert.equal(wettAusgang(finale, { spiel: "1-0", team: "C" }), true);
+  assert.equal(wettAusgang(finale, { spiel: "1-0", team: "A" }), false);
+  assert.equal(wettAusgang(setzeSieger(finale, 0, 0, "D"), { spiel: "1-0", team: "A" }), null, "Ändert sich der Weg ins Finale, verfällt die Wette aufs Finale");
+  assert.deepEqual(wettStand([turnier(setzeSieger({ ...bahn, id: undefined }, 0, 0, "A"), 20), wette("Anna", "0-0", "A", 3, 40)], jetzt).wetten[0].gewonnen, null, "Plan ohne Kennung: keine Abrechnung");
+  assert.equal(wettStand([wette("Alt", "0-0", "A", 3, 13 * 3600)], jetzt).wetten.length, 0, "Nach zwölf Stunden ist alles weg");
 }
 
 // Gescannter Code: Nur das Kürzel einer bekannten Kategorie zählt, alles andere wird abgelehnt

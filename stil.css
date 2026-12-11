@@ -79,6 +79,7 @@ p:last-child { margin-bottom: 0; }
   transition: scale .12s;
 }
 .knopf:active { scale: .97; }
+.knopf:disabled { opacity: .45; scale: none; cursor: default; }
 .knopf.leise { background: none; color: inherit; box-shadow: inset 0 0 0 3px currentColor; }
 .knopf.dunkel { background: var(--tinte); color: var(--weiss); }
 .knopf + .knopf { margin-top: .75rem; }
@@ -232,7 +233,7 @@ html.zieht::view-transition-new(karte) { animation: austeilen .42s .1s cubic-bez
 
 /* ---------- Turnierplan ---------- */
 label { display: block; margin-bottom: .5rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; }
-textarea, input {
+textarea, input, select {
   display: block;
   width: 100%;
   margin-bottom: 1rem;
@@ -292,6 +293,32 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 #teams .fehler + .knopf { margin-top: .75rem; }
 #m-hinweis:empty { display: none; }
 #m-titel:focus-visible { outline: none; box-shadow: none; } /* bekommt den Fokus nur, damit Vorleseprogramme das Ergebnis ansagen */
+
+/* ---------- Wettbüro: ein Kasten pro Wetter, Ergebnisse als weiße Zettel, Gewinne in Ballfarbe ---------- */
+.wetter { position: relative; }
+.wetter h3 { padding-right: 2.5rem; overflow-wrap: anywhere; }
+.wetter > button { position: absolute; top: .15rem; right: .15rem; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: none; color: inherit; font: 400 1.5rem/1 system-ui, sans-serif; cursor: pointer; }
+.wetter .ergebnis, .wetter p { margin-bottom: .75rem; }
+.wetter .stufen:last-child, .wetter p:last-child { margin-bottom: 0; }
+.wetter .laeuft { padding: .7rem .9rem; border: var(--linie); border-style: dashed; border-radius: .75rem; font-weight: 600; }
+.wetter .laeuft span { display: block; font: 800 1.6rem/1.2 var(--kopf); font-variant-numeric: tabular-nums; }
+.stufen.drei { grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .75rem; }
+.stufen.fuenf { grid-template-columns: repeat(5, 1fr); gap: .5rem; }
+.stufen.drei .team, .stufen.fuenf .team { padding-inline: .25rem; text-align: center; }
+.stufen.fuenf .team[aria-pressed="true"]::before { content: none; } /* für den Haken ist kein Platz, die weiße Fläche zeigt die Wahl */
+.ergebnis, .wettliste, .rang { margin: 0 0 1rem; padding: 0; list-style: none; }
+.ergebnis:empty, .wettliste:empty, .rang:empty, #w-sieg-hinweis:empty, #w-konten:empty, #w-treffer:empty { display: none; }
+.ergebnis li { margin-bottom: .5rem; padding: .7rem .9rem; border-radius: .75rem; background: var(--weiss); color: var(--tinte); font-weight: 600; overflow-wrap: anywhere; }
+.ergebnis li.gut { background: var(--ball); }
+.wettspiel { margin-bottom: 1.5rem; }
+.wettspiel .knopf { margin-bottom: .75rem; }
+.wettliste li { padding: .35rem 0; border-top: 1px solid rgb(255 255 255 / .35); overflow-wrap: anywhere; }
+.rang { counter-reset: platz; }
+.rang li { counter-increment: platz; display: flex; align-items: baseline; gap: .6rem; padding: .6rem 0; border-top: 1px solid rgb(255 255 255 / .35); font: 700 1.0625rem/1.2 var(--kopf); }
+.rang li::before { content: counter(platz) "."; min-width: 1.5rem; }
+.rang li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rang li small { display: block; font: 400 .875rem/1.3 system-ui, sans-serif; }
+#wetten .fehler + .klein, #wetten .knopf + .fehler, #wetten .knopf + .klein { margin-top: 1rem; }
 
 /* ---------- Scanner: Kamerabild mit Rahmen, darunter die Becher zum Antippen ---------- */
 .scanner { width: 100%; max-width: 30rem; max-height: 100dvh; padding: 1.25rem; border: var(--linie); background: var(--boden); color: var(--weiss); }

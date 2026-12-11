@@ -111,6 +111,16 @@ async function qrLeser() {
     return jsQR(data, width, height, { inversionAttempts: "dontInvert" })?.data;
   };
 }
+// Ein gescannter Becher ist ein Treffer. Die Kartenseite meldet ihn auf dem Kanal, und das Wettbüro rechnet damit von selbst ab.
+const gescanntMerken = () => { try { sessionStorage.setItem("bierpong-scan", "1"); } catch {} };
+function trefferMelden() {
+  let gescannt = false;
+  try { gescannt = sessionStorage.getItem("bierpong-scan") === "1"; sessionStorage.removeItem("bierpong-scan"); } catch {}
+  // Es zählt: von außen geöffnet (Kamera-App) oder aus dem Scanner der Seite. Es zählt nicht: neu geladen, Zurück-Taste,
+  // und Becher, die auf der Startseite angetippt oder mit dem Ball getroffen wurden.
+  const frisch = (performance.getEntriesByType?.("navigation")[0]?.type ?? "navigate") === "navigate";
+  if (frisch && (gescannt || !document.referrer.startsWith(new URL("./", location.href).href))) tischSenden({ art: "treffer", z: Date.now() }).catch(() => {}); // ohne Netz gibt es die Karte trotzdem
+}
 async function scannerOeffnen() {
   const dialog = $("scanner"), video = $("sc-video"), status = $("sc-status");
   if (dialog.open) return;
@@ -119,6 +129,7 @@ async function scannerOeffnen() {
   // Geht der Scan nicht (nasser Sticker, keine Kamera), zieht ein Tipp auf die Becherfarbe dieselbe Karte.
   $("sc-becher").replaceChildren(...Object.entries(KATEGORIEN).map(([k, sorte]) =>
     el("a", { class: "becher " + k, href: "?k=" + k, "aria-label": sorte.name + ": Karte ziehen" }, el("span", { "aria-hidden": "true" }, sorte.symbol))));
+  $("sc-becher").onclick = e => e.target.closest("a") && gescanntMerken(); // von Hand angetippt, weil der Code nicht lesbar war: zählt wie gescannt
   dialog.showModal();
   dialog.addEventListener("close", () => {
     strom?.getTracks().forEach(spur => spur.stop()); // Kamera wieder freigeben
@@ -137,6 +148,7 @@ async function scannerOeffnen() {
       if (k) {
         brummen(25);
         dialog.close();
+        gescanntMerken();
         location.href = "?k=" + k; // immer die eigene Seite, egal was im Code steht
         return;
       }
@@ -194,6 +206,7 @@ const k = frage.get("k"), seite = frage.get("p");
 if (k === "z" ? ZUSCHAUER.karten.length : k && Object.hasOwn(KATEGORIEN, k) && KATEGORIEN[k].karten.length) karteStarten(k);
 else if (seite === "turnier") turnierStarten();
 else if (seite === "teams") teamsStarten();
+else if (seite === "wetten") wettenStarten();
 else if (seite === "david") davidStarten();
 else if (seite === "spielleiter") spielleiterStarten();
 else startStarten();
@@ -408,9 +421,13 @@ function karteStarten(k) {
   $("k-neu").onclick = () => wechseln(`Übersprungen: Dafür trinkst du ${preis()}.`);
   zeige("karte"); // erst zeigen, dann einpassen: versteckt lässt sich nichts messen
   neueKarte();
+  if (!zuschauer) trefferMelden();
 }
 
 // ---------- Turnierplan ----------
+function rundenName(r, runden) { return ["Finale", "Halbfinale", "Viertelfinale"][runden - 1 - r] ?? "Runde " + (r + 1); }
+// Jeder neue Plan bekommt eine Kennung. An ihr hängen die Siegerwetten im Wettbüro.
+function neuerPlan(teams) { return { ...neuesTurnier(mischen(teams)), id: Date.now().toString(36) }; }
 function turnierStarten() {
   const KEY = "bierpong-turnier", STEMPEL = "bierpong-turnier-stand";
   let t = lies(KEY), gefeiert = null, bereit = false;
@@ -430,7 +447,6 @@ function turnierStarten() {
       if (stempel.z === z) $("t-status").textContent = "Keine Verbindung: Diese Änderung steht gerade nur auf diesem Handy.";
     }
   }
-  const rundenName = (r, runden) => ["Finale", "Halbfinale", "Viertelfinale"][runden - 1 - r] ?? "Runde " + (r + 1);
   function baumBauen() {
     const runden = rundenAnzahl(t);
     if (!Number.isInteger(runden) || runden < 1) throw new Error("Speicherstand ungültig");
@@ -488,7 +504,7 @@ function turnierStarten() {
       : !gueltigesTurnier(neuesTurnier(namen)) ? "So geht es nicht: höchstens 64 Teams und 80 Zeichen pro Name." : "";
     $("t-fehler").textContent = fehler;
     if (fehler) return;
-    t = neuesTurnier(mischen(namen));
+    t = neuerPlan(namen);
     merke(KEY, t);
     teilen();
     malen(".team:not(:disabled)");
@@ -506,7 +522,7 @@ function turnierStarten() {
   try {
     const uebergabe = JSON.parse(sessionStorage.getItem("bierpong-turnier-neu"));
     sessionStorage.removeItem("bierpong-turnier-neu");
-    const neu = Array.isArray(uebergabe) && gueltigesTurnier(neuesTurnier(mischen(uebergabe)));
+    const neu = Array.isArray(uebergabe) && gueltigesTurnier(neuerPlan(uebergabe));
     if (neu) { t = neu; merke(KEY, t); teilen(); }
   } catch {}
   // Was andere Handys ändern, kommt über den Kanal: neuer als der Stand hier, dann gilt es
@@ -539,7 +555,7 @@ function teamsStarten() {
   function aufnehmen(nachrichten) {
     if (!nachrichten.map(merken).some(Boolean)) return;
     // Für den nächsten Aufruf und für ohne Netz. Turnierpläne sind groß und gehören nicht hierher.
-    merke(KEY, [...bekannt.values()].filter(n => tischEreignis(n, Date.now())?.art !== "turnier").slice(-400));
+    merke(KEY, [...bekannt.values()].filter(n => !["turnier", "wette"].includes(tischEreignis(n, Date.now())?.art)).slice(-400));
     malen();
   }
 
@@ -641,6 +657,215 @@ function teamsStarten() {
   zeige("teams");
   malen();
   const lesen = tischHoeren(aufnehmen);
+}
+
+// ---------- Wettbüro: Zuschauer wetten, ob ein Becher fällt, und setzen auf den Sieger ----------
+function wettenStarten() {
+  const KEY = "bierpong-wetten", TREFFER = "bierpong-treffer";
+  const bekannt = new Map(), auswahl = {}, gefeiert = new Set(); // Nachrichten vom Kanal, angetipptes Team pro Spiel, schon bejubelte Gewinne
+  // Konten und Wetten liegen nur auf diesem Handy. Mehrere Namen, damit ein Handy für alle reicht.
+  let konten = gueltigeKonten(lies(KEY), Date.now()), einsatz = 2, beschaeftigt = false, bild = "";
+  // Die Zeiten aller gescannten Becher, die dieses Handy kennt. Sie bleiben gespeichert, damit alte Wetten gleich abgerechnet bleiben.
+  const gemerkt = lies(TREFFER), treffer = new Set(Array.isArray(gemerkt) ? gemerkt.filter(z => Number.isFinite(z) && z > Date.now() - 2 * RUNDEN_DAUER) : []);
+  // Lag das Handy in der Tasche, fehlen ihm kurz die Scans von unterwegs. Bis sie nachgelesen sind, gilt keine Wette als abgelaufen.
+  let wach = Date.now(), schlaf = 0;
+  const stichzeit = () => Date.now() < wach + 7000 ? schlaf : Date.now();
+  const standVon = konto => wurfStand(konto.wetten, [...treffer], stichzeit(), konto.basis);
+  const punkteText = n => n === 1 ? "1 Punkt" : n + " Punkte", schluecke = n => n === 1 ? "1 Schluck" : n + " Schlücke";
+  const mal = fach => fach === 3 ? "dreifach" : "doppelt", klein = name => name.toLowerCase();
+  const dauer = minuten => minuten === 1 ? "einer Minute" : minuten + " Minuten";
+  const setze = neu => { konten = neu; merke(KEY, konten); };
+  const aendere = (name, mehr) => setze(konten.map(k => k.name === name ? { ...k, ...mehr } : k));
+  const uhr = (w, jetzt) => jetzt < w.ab ? `Zählt in ${Math.ceil((w.ab - jetzt) / 1000)} s`
+    : jetzt <= w.bis ? `Noch ${Math.floor((w.bis - jetzt) / 60000)}:${String(Math.floor((w.bis - jetzt) / 1000) % 60).padStart(2, "0")}` : "Wird ausgewertet …";
+  function satz(w) {
+    const n = zahl => kartenText(`{${zahl}}`, runde.stufe); // die Schlücke richten sich nach dem Härtegrad der Runde
+    return w.aus ? `Gewonnen: ${w.ja ? "Ein Becher ist gefallen" : `In ${dauer(w.minuten)} ist kein Becher gefallen`}. ${w.fach > 1 ? `Die Serie zählt ${mal(w.fach)}. ` : ""}Verteile ${n(w.verteilen)}. +${punkteText(w.punkte)}.`
+      : `Verloren: ${w.ja ? `In ${dauer(w.minuten)} ist kein Becher gefallen` : "Es ist ein Becher gefallen"}. Trink ${n(w.trinken)}.`;
+  }
+
+  function kontoKasten(konto, i) {
+    const stand = standVon(konto), letzte = stand.liste.at(-1), laeuft = letzte?.aus === null, fach = serienFach(stand.serie);
+    const weg = el("button", { type: "button", "aria-label": konto.name + " entfernen" }, "×");
+    weg.onclick = () => {
+      if (!confirm(`${konto.name} von diesem Handy entfernen? Punkte, die nicht eingetragen sind, gehen verloren.`)) return;
+      setze(konten.filter(k => k.name !== konto.name));
+      malen("#w-name");
+    };
+    // Ein Tipp setzt die Wette. Danach braucht das Handy niemanden mehr: Der nächste gescannte Becher oder die Uhr entscheidet.
+    const reihe = (ja, titel) => [el("p", { class: "klein", id: `w-art-${i}-${ja}` }, titel), el("div", { class: "stufen drei", role: "group", "aria-labelledby": `w-art-${i}-${ja}` },
+      ...Object.entries(WETT_ZEITEN).map(([minuten, zeit]) => {
+        const knopf = el("button", { type: "button", class: "team", "data-f": `wette-${i}-${ja}-${minuten}`, "aria-label": `${titel} ${dauer(Number(minuten))}: ${punkteText(zeit[ja ? "ja" : "nein"][0] * fach)}` },
+          minuten + " Min.", el("span", {}, punkteText(zeit[ja ? "ja" : "nein"][0] * fach)));
+        knopf.onclick = () => {
+          aendere(konto.name, { wetten: [...konto.wetten, { t: Date.now(), minuten: Number(minuten), ja }], zuletzt: Date.now() });
+          brummen(25);
+          malen(`[data-f="laeuft-${i}"]`);
+        };
+        return knopf;
+      }))];
+    return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name), weg,
+      el("p", { class: "klein" }, punkteText(stand.punkte) + (stand.serie ? `, Serie ${stand.serie}. ` + (fach > 1 ? `Der nächste Gewinn zählt ${mal(fach)}.` : "Nach 3 Gewinnen in Folge zählt der nächste doppelt.") : "")),
+      ...(laeuft ? [el("p", { class: "laeuft", "data-f": "laeuft-" + i, tabindex: "-1" }, `${letzte.ja ? "Ein Becher fällt" : "Kein Becher fällt"} in ${dauer(letzte.minuten)}. Bringt ${punkteText(letzte.punkte)}.`,
+          el("span", { "data-ab": letzte.ab, "data-bis": letzte.bis }, uhr(letzte, Date.now())))]
+        : [...(letzte ? [el("ul", { class: "ergebnis" }, el("li", letzte.aus ? { class: "gut" } : {}, satz(letzte)))] : []), ...reihe(true, "Ein Becher fällt in"), ...reihe(false, "Kein Becher fällt in")]));
+  }
+
+  $("w-einsatz").append(...[1, 2, 3, 4, 5].map(zahl => {
+    const knopf = el("button", { type: "button", class: "team", "data-f": "einsatz-" + zahl, "aria-label": schluecke(zahl) }, String(zahl));
+    knopf.onclick = () => { einsatz = zahl; malen(`[data-f="einsatz-${zahl}"]`); };
+    return knopf;
+  }));
+  $("w-wer").onchange = () => malen("#w-wer");
+
+  // Woran die Uhr merkt, dass sich etwas entschieden hat und neu gemalt werden muss
+  const zustand = () => konten.map(k => standVon(k).liste.map(w => w.aus).join()).join("|");
+  function malen(fokus) {
+    const jetzt = Date.now(), alle = [...bekannt.values()], t = turnierStand(alle, jetzt)?.t ?? null, stand = wettStand(alle, jetzt);
+    const sieg = name => stand.leute.find(l => l.wer === klein(name))?.sieg ?? 0;
+    let jubel = false;
+
+    // --- Treffer-Wette
+    $("w-leer").hidden = konten.length > 0;
+    $("w-konten").replaceChildren(...konten.map(kontoKasten));
+    const letzter = Math.max(...treffer);
+    $("w-treffer").textContent = !konten.length ? "" : treffer.size ? `Letzter gescannter Becher: ${new Date(letzter).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr.` : "Heute wurde noch kein Becher gescannt.";
+    $("w-regel").textContent = kartenText(`Als Treffer zählt jeder gescannte Becher. Die Wette zählt erst ${WETT_VORLAUF / 1000} Sekunden nach dem Setzen: So setzt niemand auf einen Treffer, den er schon gesehen hat. Gewonnen: die Punkte auf dem Knopf, dazu Schlücke zum Verteilen. Verloren: {1} trinken, bei „Kein Becher fällt“ {2}. Nach 3 Gewinnen in Folge zählt der nächste doppelt, nach 6 dreifach. Eine verlorene Wette löscht die Serie.`, runde.stufe);
+    bild = zustand();
+    // Ballregen für frisch gewonnene Wetten, nicht für alte beim Öffnen der Seite
+    for (const k of konten) for (const w of standVon(k).liste) if (w.aus) {
+      const platz = k.name + "|" + w.t;
+      jubel ||= !gefeiert.has(platz) && jetzt - w.bis < 5 * 60000;
+      gefeiert.add(platz);
+    }
+
+    // --- Siegerwette: die offenen Spiele des geteilten Turnierplans
+    const wer = konten.find(k => k.name === $("w-wer").value) ?? konten[0];
+    $("w-wer").replaceChildren(...konten.map(k => { const wahl = el("option", {}, k.name); wahl.selected = k === wer; return wahl; }));
+    $("w-wer-zeile").hidden = konten.length < 2;
+    [...$("w-einsatz").children].forEach((knopf, i) => knopf.setAttribute("aria-pressed", i + 1 === einsatz));
+    const kaesten = [];
+    let offene = 0;
+    if (t?.id) for (let r = 0, runden = rundenAnzahl(t); r < runden; r++) for (let m = 0; m < t.runde1.length >> r; m++) {
+      const [a, b] = paarung(t, r, m), spiel = r + "-" + m, gewinner = sieger(t, r, m);
+      if (a === null || b === null) continue;
+      const wetten = stand.wetten.filter(w => w.plan === t.id && w.spiel === spiel && (w.team === a || w.team === b));
+      if (gewinner) {
+        if (wetten.length) kaesten.push(el("section", { class: "wettspiel" }, el("h3", {}, `${rundenName(r, runden)}: ${teamTeile(gewinner)[0]} hat gewonnen`),
+          el("ul", { class: "ergebnis" }, ...wetten.map(w => el("li", w.gewonnen ? { class: "gut" } : {}, `${w.name} ${w.gewonnen ? "verteilt" : "trinkt"} ${schluecke(w.einsatz)}.`)))));
+        continue;
+      }
+      offene++;
+      const gewaehlt = [a, b].includes(auswahl[spiel]) ? auswahl[spiel] : null, darf = wer && !wetten.some(w => w.wer === klein(wer.name));
+      const teamKnopf = (name, i) => {
+        const [kopf, mitglieder] = teamTeile(name), f = `team-${spiel}-${i}`;
+        const knopf = el("button", { type: "button", class: "team", "data-f": f, "aria-pressed": name === gewaehlt }, kopf, ...(mitglieder ? [" ", el("span", {}, mitglieder)] : []));
+        knopf.onclick = () => { auswahl[spiel] = name; malen(`[data-f="${f}"]`); };
+        return knopf;
+      };
+      const setzen = el("button", { type: "button", class: "knopf", "data-f": "setzen-" + spiel }, gewaehlt ? `${schluecke(einsatz)} auf ${teamTeile(gewaehlt)[0]} setzen` : "Erst ein Team antippen");
+      setzen.disabled = !gewaehlt || beschaeftigt;
+      setzen.onclick = () => senden({ art: "wette", name: wer.name, wurf: standVon(wer).punkte, wette: { plan: t.id, spiel, team: gewaehlt, einsatz } }, "w-status");
+      kaesten.push(el("section", { class: "wettspiel" }, el("h3", {}, rundenName(r, runden)),
+        ...(darf ? [el("div", { class: "spiel", role: "group", "aria-label": "Auf wen setzt du?" }, teamKnopf(a, 0), teamKnopf(b, 1)), setzen] : [el("p", {}, `${teamTeile(a)[0]} gegen ${teamTeile(b)[0]}`)]),
+        el("ul", { class: "wettliste" }, ...wetten.map(w => el("li", {}, `${w.name}: ${schluecke(w.einsatz)} auf ${teamTeile(w.team)[0]}`)))));
+    }
+    $("w-spiele").replaceChildren(...kaesten);
+    $("w-setzen").hidden = !offene || !konten.length;
+    $("w-sieg-hinweis").textContent = !t ? "Dafür braucht es einen Turnierplan. Zwei Teams reichen."
+      : !t.id ? "Dieser Turnierplan ist älter als das Wettbüro. Startet ein neues Turnier, dann könnt ihr setzen."
+      : !offene ? "Gerade ist kein Spiel offen."
+      : !konten.length ? "Trag oben einen Namen ein, dann kannst du setzen." : "";
+
+    // --- Rangliste: was auf dem Kanal steht, für die Namen auf diesem Handy der Stand von hier
+    const zeilen = new Map(stand.leute.map(l => [l.wer, { name: l.name, punkte: l.wurf + l.sieg }]));
+    for (const k of konten) { const punkte = standVon(k).punkte; zeilen.set(klein(k.name), { name: k.name, punkte: punkte + sieg(k.name), offen: k.gemeldet !== punkte }); }
+    const rang = [...zeilen.values()].sort((x, y) => y.punkte - x.punkte || x.name.localeCompare(y.name, "de"));
+    $("w-rang-leer").hidden = rang.length > 0;
+    $("w-rang").replaceChildren(...rang.map(z => el("li", {}, el("span", {}, z.name, ...(z.offen ? [el("small", {}, "noch nicht für alle eingetragen")] : [])), el("strong", {}, punkteText(z.punkte)))));
+    $("w-melden").hidden = !konten.length;
+    $("w-melden").disabled = beschaeftigt || !konten.some(k => k.gemeldet !== standVon(k).punkte);
+
+    // Gewinnt ein Name von diesem Handy seine Siegerwette, regnet es auch Bälle. Nicht für Altes, das beim Öffnen der Seite hereinkommt.
+    for (const w of stand.wetten) if (w.gewonnen && konten.some(k => klein(k.name) === w.wer)) {
+      const platz = [w.plan, w.spiel, w.wer].join("|");
+      jubel ||= !gefeiert.has(platz) && jetzt - wach > 4000;
+      gefeiert.add(platz);
+    }
+    if (jubel) { ballregen(); brummen([40, 60, 40]); }
+    if (fokus) document.querySelector(fokus)?.focus({ preventScroll: true }); // die Knöpfe wurden neu gebaut, Fokus zurückholen
+  }
+  // Jede Sekunde: die Uhren der laufenden Wetten weiterstellen. Hat sich eine Wette entschieden, wird alles neu gemalt.
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    if (zustand() !== bild) return malen();
+    for (const anzeige of document.querySelectorAll("#w-konten [data-bis]")) anzeige.textContent = uhr({ ab: Number(anzeige.dataset.ab), bis: Number(anzeige.dataset.bis) }, Date.now());
+  }, 1000);
+
+  function aufnehmen(nachrichten) {
+    let neu = false;
+    for (const n of nachrichten) {
+      const e = n && typeof n.id === "string" && !bekannt.has(n.id) && tischEreignis(n, Date.now());
+      if (!e || !["turnier", "wette", "treffer"].includes(e.art)) continue;
+      neu = !!bekannt.set(n.id, n);
+      if (e.art === "treffer") treffer.add(e.zeit * 1000);
+    }
+    if (!neu) return;
+    merke(TREFFER, [...treffer].sort((x, y) => x - y).slice(-500));
+    malen();
+  }
+  // Jede Meldung trägt Name und Punkte aus den Treffer-Wetten, eine Siegerwette kommt dazu, wenn gesetzt wird.
+  async function senden(inhalt, meldung) {
+    if (beschaeftigt) return false;
+    beschaeftigt = true;
+    malen();
+    $("w-status").textContent = $("w-melde-status").textContent = "";
+    let geschafft = true;
+    try {
+      const nachricht = await tischSenden({ ...inhalt, z: Date.now() });
+      aendere(inhalt.name, { gemeldet: inhalt.wurf });
+      aufnehmen([nachricht]); // gilt hier sofort, die anderen Handys bekommen es über den Kanal
+    } catch {
+      geschafft = false;
+      $(meldung).textContent = "Das hat nicht geklappt, nichts eingetragen. Prüf die Verbindung und versuch es noch einmal.";
+    }
+    beschaeftigt = false;
+    malen();
+    return geschafft;
+  }
+  $("w-melden").onclick = async () => {
+    for (const k of konten) { const punkte = standVon(k).punkte; if (k.gemeldet !== punkte && !await senden({ art: "wette", name: k.name, wurf: punkte }, "w-melde-status")) return; }
+    $("w-rang-titel").scrollIntoView({ block: "start", behavior: ruhig ? "auto" : "smooth" });
+  };
+
+  $("w-form").onsubmit = e => {
+    e.preventDefault();
+    const name = gueltigerName($("w-name").value);
+    const fehler = !name ? "Trag einen Namen ein."
+      : konten.some(k => klein(k.name) === klein(name)) ? `„${name}“ wettet schon auf diesem Handy.`
+      : konten.length >= WETTER_MAX ? `Mehr als ${WETTER_MAX} Namen pro Handy gehen nicht.` : "";
+    $("w-fehler").textContent = fehler;
+    if (fehler) return;
+    // Wer schon Punkte eingetragen hat (anderes Handy, oder entfernt und wieder da), macht damit weiter
+    const wurf = wettStand([...bekannt.values()], Date.now()).leute.find(l => l.wer === klein(name))?.wurf;
+    setze([...konten, { name, basis: wurf ?? 0, wetten: [], zuletzt: Date.now(), gemeldet: wurf ?? -1 }]);
+    $("w-name").value = "";
+    malen();
+  };
+
+  document.title = "Wettbüro – Davids Bierpong";
+  zeige("wetten");
+  malen();
+  const lesen = tischHoeren(aufnehmen);
+  // Die Schlücke richten sich nach dem Härtegrad der Runde
+  const nachsehen = () => { const vorher = runde.stufe; holeRunde().then(() => runde.stufe !== vorher && malen()); };
+  nachsehen();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return void (schlaf = Date.now());
+    wach = Date.now();
+    nachsehen();
+    setTimeout(lesen, 6000); // Scans der letzten Sekunden zeigt der Dienst neuen Verbindungen erst etwas später
+  });
 }
 
 // ---------- Spielleiter: stellt den Härtegrad der Runde für alle um ----------

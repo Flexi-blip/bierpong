@@ -50,12 +50,13 @@
     </ol>
     <p>Aufsetzer, Rerack und Nachwurf regelt ihr vor dem Spiel unter euch.</p>
     <p>Wie viel getrunken wird, bestimmt der Spielleiter: Er stellt die Runde auf entspannt, normal oder eskalativ.</p>
-    <p>Wer zuschaut, spielt mit: Zuschauer ziehen pro Spiel eine Zuschauer-Karte und wetten damit untereinander und auf die Spieler.</p>
+    <p>Wer zuschaut, spielt mit: Im Wettbüro wettet ihr, ob in den nächsten Minuten ein Becher fällt, und setzt Schlücke auf den Sieger. Ohne Handy zieht ihr pro Spiel eine Zuschauer-Karte.</p>
     <p>Jeder Becher und jede Karte geht auch alkoholfrei. Niemand muss trinken.</p>
   </section>
 
   <nav aria-label="Mehr">
     <a class="knopf" href="?p=teams">Teams auslosen</a>
+    <a class="knopf leise" href="?p=wetten">Wettbüro für Zuschauer</a>
     <a class="knopf leise" href="?k=z">Zuschauer-Karte ziehen</a>
     <a class="knopf leise" href="?p=turnier">Turnierplan öffnen</a>
     <a class="knopf leise" href="?p=spielleiter">Spielleiter</a>
@@ -102,7 +103,59 @@
     <div id="t-baum"></div>
     <button id="t-neu" class="knopf leise" type="button">Neues Turnier starten</button>
   </section>
-  <nav aria-label="Zurück">
+  <nav aria-label="Weiter">
+    <a class="knopf leise" href="?p=wetten">Wettbüro für Zuschauer</a>
+    <a class="knopf leise" href="./">Regeln ansehen</a>
+  </nav>
+</main>
+
+<main id="wetten" class="platte" hidden>
+  <header>
+    <h1>Wettbüro</h1>
+    <p>Für alle, die gerade nicht werfen: Wettet, ob in den nächsten Minuten ein Becher fällt, und setzt Schlücke auf den Sieger. Ein Handy reicht für mehrere Leute.</p>
+  </header>
+  <form id="w-form">
+    <label for="w-name">Wer wettet auf diesem Handy?</label>
+    <div class="zeile">
+      <input id="w-name" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-describedby="w-fehler">
+      <button class="knopf">Hinzufügen</button>
+    </div>
+    <p id="w-fehler" class="fehler" role="alert"></p>
+  </form>
+  <section aria-labelledby="w-wurf-titel">
+    <h2 id="w-wurf-titel">Treffer-Wette</h2>
+    <p>Fällt in den nächsten Minuten ein Becher? Tipp einmal und steck das Handy weg: Jeder gescannte Becher zählt als Treffer, abgerechnet wird von selbst.</p>
+    <p id="w-leer">Trag oben einen Namen ein, dann geht es los.</p>
+    <div id="w-konten"></div>
+    <p id="w-treffer" class="klein" role="status"></p>
+    <p id="w-regel" class="klein"></p>
+  </section>
+  <section aria-labelledby="w-sieg-titel">
+    <h2 id="w-sieg-titel">Siegerwette</h2>
+    <p>Setz 1 bis 5 Schlücke auf ein Team. Gewinnt es, verteilst du sie und bekommst doppelt so viele Punkte. Verliert es, trinkst du sie. Gesetzt ist gesetzt.</p>
+    <p id="w-sieg-hinweis" role="status"></p>
+    <div id="w-setzen" hidden>
+      <div id="w-wer-zeile">
+        <label for="w-wer">Wer setzt?</label>
+        <select id="w-wer"></select>
+      </div>
+      <h3 id="w-einsatz-titel">Einsatz in Schlücken</h3>
+      <div id="w-einsatz" class="stufen fuenf" role="group" aria-labelledby="w-einsatz-titel"></div>
+    </div>
+    <div id="w-spiele"></div>
+    <p id="w-status" class="fehler" role="alert"></p>
+  </section>
+  <section aria-labelledby="w-rang-titel">
+    <h2 id="w-rang-titel">Wettkönig</h2>
+    <p id="w-rang-leer">Noch hat niemand Punkte eingetragen.</p>
+    <ol id="w-rang" class="rang"></ol>
+    <button id="w-melden" class="knopf leise" type="button">Punkte für alle eintragen</button>
+    <p id="w-melde-status" class="fehler" role="alert"></p>
+    <p class="klein">Nach dem letzten Spiel verteilt der Erste 5 Schlücke, der Letzte trinkt 3. Namen, Wetten und Punkte liegen zwölf Stunden bei einem öffentlichen Nachrichtendienst.</p>
+  </section>
+  <nav aria-label="Weiter">
+    <a class="knopf leise" href="?p=turnier">Turnierplan öffnen</a>
+    <a class="knopf leise" href="?k=z">Zuschauer-Karte ziehen</a>
     <a class="knopf leise" href="./">Regeln ansehen</a>
   </nav>
 </main>

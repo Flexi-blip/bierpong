@@ -109,6 +109,7 @@ function gueltigerName(wert, laenge = NAME_LAENGE) {
 }
 const eindeutig = namen => new Set(namen.map(name => name.toLowerCase())).size === namen.length;
 
+const PLAN_KENNUNG = /^[a-z0-9]{1,12}$/, SPIEL_PLATZ = /^\d-\d{1,2}$/, EINSATZ_MAX = 5, WETTER_MAX = 8;
 function gueltigesTurnier(wert) {
   const name = x => typeof x === "string" && x.length >= 1 && x.length <= 80;
   if (!wert || typeof wert !== "object" || !Array.isArray(wert.runde1) || ![1, 2, 4, 8, 16, 32].includes(wert.runde1.length)) return null;
@@ -116,7 +117,9 @@ function gueltigesTurnier(wert) {
   const teams = wert.runde1.flat().filter(x => x !== null);
   if (teams.length < 2 || new Set(teams).size !== teams.length) return null;
   const tipps = wert.tipps && typeof wert.tipps === "object" ? wert.tipps : {};
-  return { runde1: wert.runde1.map(paar => [...paar]), tipps: Object.fromEntries(Object.entries(tipps).filter(([platz, sieger]) => /^\d-\d{1,2}$/.test(platz) && name(sieger))) };
+  const plan = { runde1: wert.runde1.map(paar => [...paar]), tipps: Object.fromEntries(Object.entries(tipps).filter(([platz, sieger]) => /^\d-\d{1,2}$/.test(platz) && name(sieger))) };
+  // Die Kennung würfelt das Handy, das den Plan anlegt. An ihr hängen die Siegerwetten: Ein neuer Plan erbt keine alten Wetten.
+  return typeof wert.id === "string" && PLAN_KENNUNG.test(wert.id) ? { ...plan, id: wert.id } : plan;
 }
 
 // Eine Nachricht des Dienstes wird zu einem Ereignis oder zu null (fremd, kaputt, abgelaufen).
@@ -124,7 +127,7 @@ function tischEreignis(nachricht, jetzt) {
   try {
     if (!nachricht || nachricht.event !== "message" || typeof nachricht.id !== "string" || !Number.isFinite(nachricht.time) || !(nachricht.time * 1000 + RUNDEN_DAUER > jetzt)) return null;
     const inhalt = JSON.parse(nachricht.message), kopf = { art: inhalt.art, zeit: nachricht.time, z: Number.isFinite(inhalt.z) ? inhalt.z : 0 };
-    if (inhalt.art === "leer") return kopf;
+    if (inhalt.art === "leer" || inhalt.art === "treffer") return kopf; // „treffer“: Ein Becher wurde gescannt. Die Zeit des Dienstes zählt.
     if (inhalt.art === "dabei" || inhalt.art === "raus") {
       const name = gueltigerName(inhalt.name);
       return name ? { ...kopf, name } : null;
@@ -141,13 +144,21 @@ function tischEreignis(nachricht, jetzt) {
       const t = inhalt.t === null ? null : gueltigesTurnier(inhalt.t); // null heißt: Der Plan wurde gelöscht
       return inhalt.t === null || t ? { ...kopf, t } : null;
     }
+    if (inhalt.art === "wette") {
+      const name = gueltigerName(inhalt.name), w = inhalt.wette;
+      if (!name) return null;
+      // Jede Meldung trägt die Punkte aus den Treffer-Wetten. Eine Siegerwette ist nur dabei, wenn alles an ihr stimmt.
+      const wette = w && typeof w === "object" && [w.plan, w.spiel, w.team].every(x => typeof x === "string") && PLAN_KENNUNG.test(w.plan) && SPIEL_PLATZ.test(w.spiel) && w.team.length >= 1 && w.team.length <= 80
+        && Number.isInteger(w.einsatz) && w.einsatz >= 1 && w.einsatz <= EINSATZ_MAX ? { plan: w.plan, spiel: w.spiel, team: w.team, einsatz: w.einsatz } : null;
+      return { ...kopf, name, wurf: Number.isInteger(inhalt.wurf) && inhalt.wurf >= 0 && inhalt.wurf <= 99999 ? inhalt.wurf : 0, wette };
+    }
   } catch {} // kein JSON
   return null;
 }
 
 // Wer ist dabei, und welche Teams wurden zuletzt gelost? Pro Name zählt das neueste Ereignis, „leer“ wischt alles davor weg.
 function teamsStand(nachrichten, jetzt) {
-  const ereignisse = nachrichten.map(n => tischEreignis(n, jetzt)).filter(e => e && e.art !== "turnier").sort((a, b) => a.zeit - b.zeit || a.z - b.z);
+  const ereignisse = nachrichten.map(n => tischEreignis(n, jetzt)).filter(e => e && ["leer", "dabei", "raus", "los"].includes(e.art)).sort((a, b) => a.zeit - b.zeit || a.z - b.z);
   const dabei = new Map(); // klein geschriebener Name → Name, in der Reihenfolge der Anmeldung
   let teams = null, teamnamen = null;
   for (const e of ereignisse) {
@@ -169,6 +180,75 @@ function turnierStand(nachrichten, jetzt) {
     if (e && e.art === "turnier" && (!stand || neuereRunde(stand, e) === e)) stand = e;
   }
   return stand;
+}
+
+// --- Wettbüro. Treffer-Wette: Fällt in den nächsten Minuten ein Becher? Sie läuft auf Zeit und rechnet von selbst ab:
+// Als Treffer zählt jeder gescannte Becher. Niemand muss nach einem Wurf etwas antippen (Felix am 11.12.2026).
+// Je kürzer die Zeit, desto mehr bringt „ein Becher fällt“. Je länger, desto mehr bringt „keiner fällt“.
+const WETT_ZEITEN = { // Minuten → [Punkte, Schlücke zum Verteilen]
+  1: { ja: [5, 3], nein: [2, 1] },
+  2: { ja: [3, 2], nein: [4, 2] },
+  5: { ja: [1, 1], nein: [8, 4] },
+};
+const WETT_VORLAUF = 20000; // so viele ms nach dem Setzen zählt noch kein Scan: Sonst setzt jeder auf den Treffer, den er gerade gesehen hat
+const WETT_KARENZ = 10000;  // so lange nach Ablauf kann ein Scan noch verspätet ankommen. Erst danach steht fest: kein Treffer
+// Jeder Gewinn verlängert die Serie. Nach 3 Gewinnen in Folge zählt der nächste doppelt, nach 6 dreifach. Eine verlorene Wette löscht die Serie.
+const serienFach = serie => serie >= 6 ? 3 : serie >= 3 ? 2 : 1;
+// wetten = [{ t, minuten, ja }] in der Reihenfolge des Setzens (t in ms, ja = „ein Becher fällt“), treffer = Zeiten gescannter Becher in ms,
+// basis = mitgebrachte Punkte. Zu jeder Wette kommt heraus, wie sie ausging: aus ist true (gewonnen), false (verloren) oder null (läuft noch).
+// Gespeichert werden nur Wetten und Treffer, nie das Ergebnis: Kommt ein Scan verspätet an, stimmt die Abrechnung beim nächsten Rechnen trotzdem.
+function wurfStand(wetten, treffer, jetzt, basis = 0) {
+  let punkte = basis, serie = 0;
+  const liste = wetten.map((w, i) => {
+    const ab = w.t + WETT_VORLAUF, bis = ab + w.minuten * 60000, fach = serienFach(serie);
+    const [gewinn, schluecke] = WETT_ZEITEN[w.minuten][w.ja ? "ja" : "nein"];
+    // Ein Scan im Zeitfenster entscheidet sofort. Ohne Scan ist erst nach Ablauf und Karenz Schluss.
+    // Nur die letzte Wette kann noch laufen: Wer danach wieder gesetzt hat, hatte die Abrechnung der vorigen schon vor Augen.
+    const aus = treffer.some(z => z >= ab && z <= bis) ? w.ja : i < wetten.length - 1 || jetzt >= bis + WETT_KARENZ ? !w.ja : null;
+    if (aus === null) return { ...w, ab, bis, aus, fach, punkte: gewinn * fach };
+    serie = aus ? serie + 1 : 0;
+    if (aus) punkte += gewinn * fach;
+    return { ...w, ab, bis, aus, fach, punkte: aus ? gewinn * fach : 0, verteilen: aus ? schluecke * fach : 0, trinken: aus ? 0 : w.ja ? 1 : 2 };
+  });
+  return { punkte, serie, liste };
+}
+// Die Wettkonten dieses Handys aus dem Speicher: mehrere Namen, damit ein Handy für alle reicht. Nach zwölf Stunden Pause fängt jeder bei null an.
+function gueltigeKonten(wert, jetzt) {
+  if (!Array.isArray(wert)) return [];
+  const zahl = x => Number.isInteger(x) && x >= 0 && x <= 99999;
+  const konten = wert.filter(k => k && typeof k === "object" && zahl(k.basis) && Array.isArray(k.wetten) && Number.isFinite(k.zuletzt) && k.zuletzt + RUNDEN_DAUER > jetzt)
+    .map(k => ({ name: gueltigerName(k.name), basis: k.basis, zuletzt: k.zuletzt, gemeldet: zahl(k.gemeldet) ? k.gemeldet : -1,
+      wetten: k.wetten.filter(w => w && Number.isFinite(w.t) && typeof w.minuten === "number" && Object.hasOwn(WETT_ZEITEN, w.minuten) && typeof w.ja === "boolean")
+        .map(w => ({ t: w.t, minuten: w.minuten, ja: w.ja })).sort((x, y) => x.t - y.t).slice(-600) }));
+  return konten.filter((k, i) => k.name && konten.findIndex(anderes => anderes.name.toLowerCase() === k.name.toLowerCase()) === i).slice(0, WETTER_MAX);
+}
+
+// Siegerwette: Hat das Team gewonnen (true), verloren (false), oder ist noch nichts entschieden (null)?
+function wettAusgang(t, wette) {
+  const [r, m] = wette.spiel.split("-").map(Number);
+  if (!t || r >= rundenAnzahl(t) || m >= t.runde1.length >> r) return null;
+  const paar = paarung(t, r, m), gewinner = sieger(t, r, m);
+  // Zählt nur, wenn das Spiel wirklich gespielt wurde und das Team darin stand (kein Freilos, kein nachträglich geänderter Weg)
+  return paar[0] === null || paar[1] === null || gewinner === null || !paar.includes(wette.team) ? null : gewinner === wette.team;
+}
+// Alle Wetten auf dem Kanal. Wer wettet, wird am Namen erkannt, egal von welchem Handy.
+// Pro Name und Spiel zählt die erste Wette („gesetzt ist gesetzt“), bei den Punkten die neueste Meldung.
+// Abgerechnet wird jede Wette gegen den letzten Stand ihres Plans, auch wenn inzwischen ein neues Turnier läuft.
+function wettStand(nachrichten, jetzt) {
+  const ereignisse = nachrichten.map(n => tischEreignis(n, jetzt)).filter(Boolean).sort((a, b) => a.zeit - b.zeit || a.z - b.z);
+  const plaene = new Map(), wetten = new Map(), leute = new Map();
+  for (const e of ereignisse) {
+    if (e.art === "turnier" && e.t?.id) plaene.set(e.t.id, e.t);
+    if (e.art !== "wette") continue;
+    const wer = e.name.toLowerCase(), platz = e.wette && JSON.stringify([wer, e.wette.plan, e.wette.spiel]);
+    leute.set(wer, { wer, name: e.name, wurf: e.wurf, sieg: 0 });
+    if (platz && !wetten.has(platz)) wetten.set(platz, { wer, name: e.name, ...e.wette });
+  }
+  for (const wette of wetten.values()) {
+    wette.gewonnen = wettAusgang(plaene.get(wette.plan), wette);
+    if (wette.gewonnen) leute.get(wette.wer).sieg += 2 * wette.einsatz; // ein richtiger Sieger bringt doppelt so viele Punkte wie Schlücke gesetzt
+  }
+  return { wetten: [...wetten.values()], leute: [...leute.values()] };
 }
 
 // Geht die Zahl der Spieler nicht auf, werden die Teams so gleich wie möglich. Allein spielt niemand, solange es anders geht:
@@ -233,4 +313,4 @@ function abprall(b, wo, zufall = Math.random) {
   return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, neuesTurnier, rundenAnzahl, paarung, sieger, setzeSieger, STUFEN, gueltigeStufe, kartenText, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, gueltigeKonten, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
