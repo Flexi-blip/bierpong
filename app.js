@@ -23,9 +23,12 @@ function lobbySetzen(code) {
   try { LOBBY_DATEN.forEach(key => localStorage.removeItem(key)); } catch {}
   merke("bierpong-lobby", lobby = code);
 }
+// Ein fremder Link oder Sticker darf Teams und Wettkonten dieser Lobby nicht ungefragt löschen.
+const lobbyAnnehmen = code => !lobby || code === lobby || confirm(`In die Lobby ${code} wechseln? Teams, Turnier und Wetten der jetzigen Lobby sind dann auf diesem Handy weg.`);
 // Ein Link mit ?l=… tritt bei: der Code zum Weitergeben und jeder Sticker. Danach verschwindet er aus der Adresse.
 if (frage.has("l")) {
-  if (gueltigeLobby(frage.get("l"))) lobbySetzen(gueltigeLobby(frage.get("l")));
+  const neu = gueltigeLobby(frage.get("l"));
+  if (neu && lobbyAnnehmen(neu)) lobbySetzen(neu);
   frage.delete("l");
   history.replaceState(history.state, "", location.pathname + (frage.toString() && "?" + frage) + location.hash);
 }
@@ -184,7 +187,7 @@ async function scannerOeffnen(nurLobby = false) {
       if (k || l) {
         brummen(25);
         dialog.close();
-        if (l) lobbySetzen(l); // Sticker und Einladungen tragen die Lobby: Wer scannt, spielt mit
+        if (l && lobbyAnnehmen(l)) lobbySetzen(l); // Sticker und Einladungen tragen die Lobby: Wer scannt, spielt mit
         if (k) { gescanntMerken(); location.href = "?k=" + k; } // immer die eigene Seite, egal was im Code steht
         else location.reload(); // nur beigetreten: dieselbe Seite, jetzt in der Lobby
         return;

@@ -32,7 +32,7 @@ Jede Runde spielt in ihrer eigenen Lobby. Teams, Turnierplan, Wetten und Härteg
 
 - „Einladen“ auf der Startseite zeigt QR-Code und Code der Lobby zum Weitergeben. Dahinter steht der Link `https://davidpong.de/?l=CODE`.
 - Jeder gedruckte Sticker trägt die Lobby. Wer einen Becher scannt, ist dabei.
-- Ein Link oder Sticker einer anderen Lobby wechselt dorthin. Beim Wechseln und Verlassen löscht das Handy, was zur alten Lobby gehört: Teams, Turnierplan und Wettkonten (`LOBBY_DATEN` in `app.js`).
+- Ein Link oder Sticker einer anderen Lobby wechselt dorthin, das Handy fragt vorher einmal nach. Beim Wechseln und Verlassen löscht es, was zur alten Lobby gehört: Teams, Turnierplan und Wettkonten (`LOBBY_DATEN` in `app.js`).
 - Karten ziehen und die Widmung gehen auch ohne Lobby.
 - Der Code hat sechs Zeichen ohne 0, O, 1, I und L (`LOBBY_ZEICHEN` in `logik.js`). Er ist kein Passwort: Wer ihn kennt, spielt mit und kann alles, was jeder am Tisch kann.
 - Jede Lobby hat beim Nachrichtendienst zwei Kanäle (`kanal()` in `app.js`). Der Dienst hält 200 Kanäle gleichzeitig, das reicht für rund 100 Lobbys.
