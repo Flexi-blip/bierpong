@@ -174,7 +174,7 @@ function tischEreignis(nachricht, jetzt) {
     const inhalt = JSON.parse(nachricht.message), kopf = { art: inhalt.art, zeit: nachricht.time, z: Number.isFinite(inhalt.z) ? inhalt.z : 0 };
     // „treffer“: Ein Becher wurde gescannt. Die Zeit des Dienstes zählt, s ist die Tischseite des Bechers (leer bei Stickern ohne Seite),
     // k seine Sorte (leer bei Scans einer älteren Fassung der Seite).
-    // „wetten-neu“: Der Spielleiter setzt die Wetten zurück.
+    // „wetten-neu“: Der Spielleiter rechnet ab. Offene Wetten und Serien sind danach weg.
     if (inhalt.art === "treffer") return { ...kopf, s: gueltigeSeite(inhalt.s), k: gueltigeSorte(inhalt.k) };
     if (inhalt.art === "leer" || inhalt.art === "wetten-neu") return kopf;
     if (inhalt.art === "dabei" || inhalt.art === "raus") {
@@ -195,11 +195,14 @@ function tischEreignis(nachricht, jetzt) {
     }
     if (inhalt.art === "wette") {
       const name = gueltigerName(inhalt.name), w = inhalt.wette;
-      if (!name) return null;
-      // Jede Meldung trägt die Punkte aus den Treffer-Wetten. Eine Siegerwette ist nur dabei, wenn alles an ihr stimmt.
-      const wette = w && typeof w === "object" && [w.plan, w.spiel, w.team].every(x => typeof x === "string") && PLAN_KENNUNG.test(w.plan) && SPIEL_PLATZ.test(w.spiel) && w.team.length >= 1 && w.team.length <= 80
-        && Number.isInteger(w.einsatz) && w.einsatz >= 1 && w.einsatz <= EINSATZ_MAX ? { plan: w.plan, spiel: w.spiel, team: w.team, einsatz: w.einsatz } : null;
-      return { ...kopf, name, wurf: Number.isInteger(inhalt.wurf) && inhalt.wurf >= 0 && inhalt.wurf <= 99999 ? inhalt.wurf : 0, wette };
+      // Eine Siegerwette zählt nur, wenn alles an ihr stimmt
+      return name && w && typeof w === "object" && [w.plan, w.spiel, w.team].every(x => typeof x === "string") && PLAN_KENNUNG.test(w.plan) && SPIEL_PLATZ.test(w.spiel) && w.team.length >= 1 && w.team.length <= 80
+        && Number.isInteger(w.einsatz) && w.einsatz >= 1 && w.einsatz <= EINSATZ_MAX ? { ...kopf, name, wette: { plan: w.plan, spiel: w.spiel, team: w.team, einsatz: w.einsatz } } : null;
+    }
+    // „stand“: Ein Handy meldet, was ein Name in einem Abschnitt verteilt und trinkt (p = Beginn des Abschnitts in ms)
+    if (inhalt.art === "stand") {
+      const name = gueltigerName(inhalt.name), posten = gueltigePosten(inhalt.posten);
+      return name && posten && Number.isInteger(inhalt.p) && inhalt.p >= 0 ? { ...kopf, name, p: inhalt.p, posten } : null;
     }
   } catch {} // kein JSON
   return null;
@@ -234,37 +237,36 @@ function turnierStand(nachrichten, jetzt) {
 // --- Wettbüro. Treffer-Wette: Fällt in den nächsten Minuten ein Becher? Sie läuft auf Zeit und rechnet von selbst ab:
 // Als Treffer zählt jeder gescannte Becher. Niemand muss nach einem Wurf etwas antippen (Felix am 11.12.2026).
 // Je kürzer die Zeit, desto mehr bringt „ein Becher fällt“. Je länger, desto mehr bringt „keiner fällt“.
-const WETT_ZEITEN = { // Minuten → [Punkte, Schlücke zum Verteilen]
-  1: { ja: [5, 3], nein: [2, 1] },
-  2: { ja: [3, 2], nein: [4, 2] },
-  5: { ja: [1, 1], nein: [8, 4] },
+const WETT_ZEITEN = { // Minuten → Schlücke zum Verteilen
+  1: { ja: 3, nein: 1 },
+  2: { ja: 2, nein: 2 },
+  5: { ja: 1, nein: 4 },
 };
 const WETT_VORLAUF = 7000; // so viele ms nach dem Setzen zählt noch kein Scan: Sonst setzt jeder auf den Treffer, den er gerade gesehen hat
 const WETT_KARENZ = 10000;  // so lange nach Ablauf kann ein Scan noch verspätet ankommen. Erst danach steht fest: kein Treffer
 // Jeder Gewinn verlängert die Serie. Nach 3 Gewinnen in Folge zählt der nächste doppelt, nach 6 dreifach. Eine verlorene Wette löscht die Serie.
 const serienFach = serie => serie >= 6 ? 3 : serie >= 3 ? 2 : 1;
-// wetten = [{ t, minuten, ja }] in der Reihenfolge des Setzens (t in ms, ja = „ein Becher fällt“), treffer = Zeiten gescannter Becher in ms,
-// basis = mitgebrachte Punkte. Zu jeder Wette kommt heraus, wie sie ausging: aus ist true (gewonnen), false (verloren) oder null (läuft noch).
-// Gespeichert werden nur Wetten und Treffer, nie das Ergebnis: Kommt ein Scan verspätet an, stimmt die Abrechnung beim nächsten Rechnen trotzdem.
-function wurfStand(wetten, treffer, jetzt, basis = 0) {
-  let punkte = basis, serie = 0;
+// wetten = [{ t, minuten, ja }] in der Reihenfolge des Setzens (t in ms, ja = „ein Becher wird getroffen“), treffer = Zeiten gescannter Becher in ms.
+// Zu jeder Wette kommt heraus, wie sie ausging: aus ist true (gewonnen), false (verloren) oder null (läuft noch).
+// zeit sagt, wann es sich entschieden hat: mit dem Scan oder mit dem Ablauf.
+function wurfStand(wetten, treffer, jetzt) {
+  let serie = 0;
   const liste = wetten.map((w, i) => {
-    const ab = w.t + WETT_VORLAUF, bis = ab + w.minuten * 60000, fach = serienFach(serie);
-    const [gewinn, schluecke] = WETT_ZEITEN[w.minuten][w.ja ? "ja" : "nein"];
+    const ab = w.t + WETT_VORLAUF, bis = ab + w.minuten * 60000, fach = serienFach(serie), schluecke = WETT_ZEITEN[w.minuten][w.ja ? "ja" : "nein"];
     // Ein Scan im Zeitfenster entscheidet sofort. Ohne Scan ist erst nach Ablauf und Karenz Schluss.
     // Nur die letzte Wette kann noch laufen: Wer danach wieder gesetzt hat, hatte die Abrechnung der vorigen schon vor Augen.
-    const aus = treffer.some(z => z >= ab && z <= bis) ? w.ja : i < wetten.length - 1 || jetzt >= bis + WETT_KARENZ ? !w.ja : null;
-    if (aus === null) return { ...w, ab, bis, aus, fach, punkte: gewinn * fach };
+    const scan = Math.min(...treffer.filter(z => z >= ab && z <= bis)); // ohne Scan im Fenster: Infinity
+    const aus = scan < Infinity ? w.ja : i < wetten.length - 1 || jetzt >= bis + WETT_KARENZ ? !w.ja : null;
+    if (aus === null) return { ...w, ab, bis, aus, fach };
     serie = aus ? serie + 1 : 0;
-    if (aus) punkte += gewinn * fach;
-    return { ...w, ab, bis, aus, fach, punkte: aus ? gewinn * fach : 0, verteilen: aus ? schluecke * fach : 0, trinken: aus ? 0 : w.ja ? 1 : 2 };
+    return { ...w, ab, bis, aus, fach, zeit: Math.min(scan, bis), verteilen: aus ? schluecke * fach : 0, trinken: aus ? 0 : w.ja ? 1 : 2 };
   });
-  return { punkte, serie, liste };
+  return { serie, liste };
 }
 // Die Wettkonten dieses Handys aus dem Speicher: mehrere Namen, damit ein Handy für alle reicht. Nach zwölf Stunden Pause fängt jeder bei null an.
-// Ein leeres Konto. So fängt ein Name an, und so steht er wieder da, wenn der Spielleiter die Wetten zurücksetzt.
-function neuesKonto(name, jetzt, basis = 0, gemeldet = -1) {
-  return { name, basis, wetten: [], roulette: [], naechster: [], sorte: [], seit: jetzt, automat: { drehs: 0, punkte: 0, letzter: null }, karten: { punkte: 0, haende: 0, hand: null }, zuletzt: jetzt, gemeldet };
+// Ein leeres Konto. So fängt ein Name an. buch, sieger und gemeldet gehören zur Abrechnung (weiter unten).
+function neuesKonto(name, jetzt) {
+  return { name, wetten: [], roulette: [], naechster: [], sorte: [], seit: jetzt, automat: { drehs: 0, letzter: null }, karten: { haende: 0, hand: null }, zuletzt: jetzt, buch: {}, sieger: {}, gemeldet: {} };
 }
 function gueltigeKonten(wert, jetzt) {
   if (!Array.isArray(wert)) return [];
@@ -272,20 +274,29 @@ function gueltigeKonten(wert, jetzt) {
   const blatt = (liste, mindestens) => Array.isArray(liste) && liste.length >= mindestens && liste.length <= 22 && liste.every(n => Number.isInteger(n) && n >= 0 && n < 52);
   const hand = h => h && typeof h === "object" && Number.isInteger(h.einsatz) && h.einsatz >= 1 && h.einsatz <= KARTEN_EINSATZ_MAX && blatt(h.spieler, 2) && blatt(h.bank, 1) && typeof h.fertig === "boolean"
     ? { einsatz: h.einsatz, spieler: [...h.spieler], bank: [...h.bank], fertig: h.fertig } : null;
-  const konten = wert.filter(k => k && typeof k === "object" && zahl(k.basis) && Array.isArray(k.wetten) && Number.isFinite(k.zuletzt) && k.zuletzt + RUNDEN_DAUER > jetzt)
-    .map(k => ({ name: gueltigerName(k.name), basis: k.basis, zuletzt: k.zuletzt, gemeldet: zahl(k.gemeldet) ? k.gemeldet : -1,
+  const ding = x => !!x && typeof x === "object" && !Array.isArray(x);
+  const konten = wert.filter(k => k && typeof k === "object" && Array.isArray(k.wetten) && Number.isFinite(k.zuletzt) && k.zuletzt + RUNDEN_DAUER > jetzt).map(k => {
+    // b: Das Ergebnis dieser Wette steht schon im Buch. Ein Konto von vor der Abrechnung hat kein Buch: Dort gilt alles Alte als gebucht.
+    const b = w => (!ding(k.buch) || w.b === true) && { b: true };
+    return { name: gueltigerName(k.name), zuletzt: k.zuletzt,
       wetten: k.wetten.filter(w => w && Number.isFinite(w.t) && typeof w.minuten === "number" && Object.hasOwn(WETT_ZEITEN, w.minuten) && typeof w.ja === "boolean")
-        .map(w => ({ t: w.t, minuten: w.minuten, ja: w.ja })).sort((x, y) => x.t - y.t).slice(-600),
+        .map(w => ({ t: w.t, minuten: w.minuten, ja: w.ja, ...b(w) })).sort((x, y) => x.t - y.t).slice(-600),
       roulette: (Array.isArray(k.roulette) ? k.roulette : []).filter(w => w && Number.isFinite(w.t) && typeof w.feld === "string" && Object.hasOwn(FELDER, w.feld))
-        .map(w => ({ t: w.t, feld: w.feld })).sort((x, y) => x.t - y.t).slice(-600),
+        .map(w => ({ t: w.t, feld: w.feld, ...b(w) })).sort((x, y) => x.t - y.t).slice(-600),
       naechster: (Array.isArray(k.naechster) ? k.naechster : []).filter(w => w && Number.isFinite(w.t) && typeof w.plan === "string" && PLAN_KENNUNG.test(w.plan)
         && typeof w.spiel === "string" && SPIEL_PLATZ.test(w.spiel) && (w.i === 0 || w.i === 1) && (w.fach === 1 || w.fach === 2))
-        .map(w => ({ t: w.t, plan: w.plan, spiel: w.spiel, i: w.i, fach: w.fach })).sort((x, y) => x.t - y.t).slice(-600),
-      sorte: (Array.isArray(k.sorte) ? k.sorte : []).filter(w => w && Number.isFinite(w.t) && gueltigeSorte(w.k)).map(w => ({ t: w.t, k: w.k })).sort((x, y) => x.t - y.t).slice(-600),
+        .map(w => ({ t: w.t, plan: w.plan, spiel: w.spiel, i: w.i, fach: w.fach, ...b(w) })).sort((x, y) => x.t - y.t).slice(-600),
+      sorte: (Array.isArray(k.sorte) ? k.sorte : []).filter(w => w && Number.isFinite(w.t) && gueltigeSorte(w.k)).map(w => ({ t: w.t, k: w.k, ...b(w) })).sort((x, y) => x.t - y.t).slice(-600),
       // Ohne gemerkten Zeitpunkt (Konto von vor dem Automaten) zählen die Scans ab der letzten Wette
       seit: Number.isFinite(k.seit) ? k.seit : k.zuletzt,
-      automat: k.automat && typeof k.automat === "object" && zahl(k.automat.drehs) && zahl(k.automat.punkte) ? { drehs: k.automat.drehs, punkte: k.automat.punkte, letzter: walzen(k.automat.letzter) ? [...k.automat.letzter] : null } : { drehs: 0, punkte: 0, letzter: null },
-      karten: { punkte: k.karten && zahl(k.karten.punkte) ? k.karten.punkte : 0, haende: k.karten && zahl(k.karten.haende) ? k.karten.haende : 0, hand: hand(k.karten?.hand) } }));
+      automat: { drehs: k.automat && zahl(k.automat.drehs) ? k.automat.drehs : 0, letzter: walzen(k.automat?.letzter) ? [...k.automat.letzter] : null },
+      karten: { haende: k.karten && zahl(k.karten.haende) ? k.karten.haende : 0, hand: hand(k.karten?.hand) },
+      buch: gueltigesBuch(k.buch),
+      // Gebuchte Siegerwetten: „Plan|Spiel“ → [Abschnitt, verteilen, trinken]. So lässt sich die Buchung zurücknehmen, wenn der Spielleiter den Sieger korrigiert.
+      sieger: Object.fromEntries(Object.entries(ding(k.sieger) ? k.sieger : {}).filter(([platz, x]) => /^[a-z0-9]{1,12}\|\d-\d{1,2}$/.test(platz) && Array.isArray(x) && x.length === 3 && x.every(zahl => Number.isInteger(zahl) && zahl >= 0)).slice(-60).map(([platz, x]) => [platz, [...x]])),
+      // Was dieses Handy pro Abschnitt zuletzt an alle gemeldet hat
+      gemeldet: Object.fromEntries(neuesteAbschnitte(Object.entries(ding(k.gemeldet) ? k.gemeldet : {}).filter(([, text]) => typeof text === "string" && text.length <= 400))) };
+  });
   return konten.filter((k, i) => k.name && konten.findIndex(anderes => anderes.name.toLowerCase() === k.name.toLowerCase()) === i).slice(0, WETTER_MAX);
 }
 
@@ -301,12 +312,12 @@ function kesselZahl(sekunde) {
   return ((x ^ (x >>> 16)) >>> 0) % 37;
 }
 const FELDER = { // worauf man setzen kann. Je seltener das Feld kommt, desto mehr bringt es.
-  rot: { name: "Rot", trifft: z => kesselFarbe(z) === "rot", punkte: 2, verteilen: 1 },
-  schwarz: { name: "Schwarz", trifft: z => kesselFarbe(z) === "schwarz", punkte: 2, verteilen: 1 },
-  zero: { name: "Null", trifft: z => z === 0, punkte: 40, verteilen: 10 },
-  d1: { name: "1–12", trifft: z => z >= 1 && z <= 12, punkte: 4, verteilen: 2 },
-  d2: { name: "13–24", trifft: z => z >= 13 && z <= 24, punkte: 4, verteilen: 2 },
-  d3: { name: "25–36", trifft: z => z >= 25, punkte: 4, verteilen: 2 },
+  rot: { name: "Rot", trifft: z => kesselFarbe(z) === "rot", verteilen: 1 },
+  schwarz: { name: "Schwarz", trifft: z => kesselFarbe(z) === "schwarz", verteilen: 1 },
+  zero: { name: "Null", trifft: z => z === 0, verteilen: 10 },
+  d1: { name: "1–12", trifft: z => z >= 1 && z <= 12, verteilen: 2 },
+  d2: { name: "13–24", trifft: z => z >= 13 && z <= 24, verteilen: 2 },
+  d3: { name: "25–36", trifft: z => z >= 25, verteilen: 2 },
 };
 // wetten = [{ t, feld }] in der Reihenfolge des Setzens, treffer = Zeiten gescannter Becher in ms. Der erste Scan nach dem Vorlauf entscheidet.
 // Wie bei der Treffer-Wette wird nur gespeichert, was gesetzt wurde, nie das Ergebnis.
@@ -325,15 +336,12 @@ function kesselSchritt(wetten, treffer, gesehen, { schautZu = false, live = 0, n
 }
 function rouletteStand(wetten, treffer) {
   const zeiten = [...treffer].sort((a, b) => a - b);
-  let punkte = 0;
-  const liste = wetten.map(w => {
+  return { liste: wetten.map(w => {
     const ab = w.t + WETT_VORLAUF, scan = zeiten.find(z => z >= ab);
     if (scan === undefined) return { ...w, ab, aus: null };
     const zahl = kesselZahl(Math.floor(scan / 1000)), feld = FELDER[w.feld], aus = feld.trifft(zahl);
-    if (aus) punkte += feld.punkte;
-    return { ...w, ab, zahl, aus, punkte: aus ? feld.punkte : 0, verteilen: aus ? feld.verteilen : 0, trinken: aus ? 0 : 1 };
-  });
-  return { punkte, liste };
+    return { ...w, ab, zahl, aus, zeit: scan, verteilen: aus ? feld.verteilen : 0, trinken: aus ? 0 : 1 };
+  }) };
 }
 
 // --- Casino: Automat. Drei Walzen, das Handy würfelt. Jeder gescannte Becher seit dem Eintragen bringt einen Dreh, einer ist geschenkt.
@@ -341,8 +349,8 @@ const WALZE = ["🍺", "🎯", "⚔️", "👑", "🏓"];
 const automatDreh = (zufall = Math.random) => [0, 1, 2].map(() => Math.floor(zufall() * WALZE.length));
 function automatGewinn(w) {
   const sorten = new Set(w).size;
-  if (sorten === 1) return WALZE[w[0]] === "👑" ? { punkte: 50, verteilen: 10, trinken: 0 } : { punkte: 10, verteilen: 3, trinken: 0 };
-  return sorten === 2 ? { punkte: 1, verteilen: 0, trinken: 0 } : { punkte: 0, verteilen: 0, trinken: 1 };
+  if (sorten === 1) return { verteilen: WALZE[w[0]] === "👑" ? 10 : 3, trinken: 0 };
+  return { verteilen: 0, trinken: sorten === 2 ? 0 : 1 }; // zwei gleiche: nichts zu trinken
 }
 // Ein Spiel ist frei, dazu kommt eins für jeden Becher, der seit dem Eintragen gescannt wurde
 const casinoFrei = (konto, treffer, gespielt) => Math.max(0, 1 + treffer.filter(z => z > konto.seit).length - gespielt);
@@ -374,7 +382,7 @@ function handAusgang(spieler, bank) {
   if (sofortS || sofortB) return sofortS && sofortB ? "gleich" : sofortS ? "blackjack" : "verloren";
   return b > 21 || s > b ? "gewonnen" : s < b ? "verloren" : "gleich";
 }
-const HAND_ZAHLT = { asse: [4, 2], blackjack: [4, 2], gewonnen: [2, 1], gleich: [0, 0], verloren: [0, 0] }; // [Punkte, Schlücke zum Verteilen] je Schluck Einsatz
+const HAND_ZAHLT = { asse: 2, blackjack: 2, gewonnen: 1, gleich: 0, verloren: 0 }; // Schlücke zum Verteilen je Schluck Einsatz
 
 // Siegerwette: Hat das Team gewonnen (true), verloren (false), oder ist noch nichts entschieden (null)?
 function wettAusgang(t, wette) {
@@ -384,10 +392,10 @@ function wettAusgang(t, wette) {
   // Zählt nur, wenn das Spiel wirklich gespielt wurde und das Team darin stand (kein Freilos, kein nachträglich geänderter Weg)
   return paar[0] === null || paar[1] === null || gewinner === null || !paar.includes(wette.team) ? null : gewinner === wette.team;
 }
-// Alle Wetten auf dem Kanal. Wer wettet, wird am Namen erkannt, egal von welchem Handy.
-// Pro Name und Spiel zählt die erste Wette („gesetzt ist gesetzt“), bei den Punkten die neueste Meldung.
+// Alle Siegerwetten auf dem Kanal. Wer wettet, wird am Namen erkannt, egal von welchem Handy.
+// Pro Name und Spiel zählt die erste Wette („gesetzt ist gesetzt“).
 // Abgerechnet wird jede Wette gegen den letzten Stand ihres Plans, auch wenn inzwischen ein neues Turnier läuft.
-// Wann hat der Spielleiter die Wetten zuletzt zurückgesetzt? In ms, 0 heißt nie.
+// Wann hat der Spielleiter zuletzt abgerechnet und die Wetten geleert? In ms, 0 heißt nie.
 function wettenNeu(nachrichten, jetzt) {
   return Math.max(0, ...nachrichten.map(n => tischEreignis(n, jetzt)).filter(e => e?.art === "wetten-neu").map(e => e.zeit * 1000));
 }
@@ -403,22 +411,20 @@ function wettQuote(t, wette, treffer) {
 }
 function wettStand(nachrichten, jetzt) {
   const ereignisse = nachrichten.map(n => tischEreignis(n, jetzt)).filter(Boolean).sort((a, b) => a.zeit - b.zeit || a.z - b.z);
-  const plaene = new Map(), wetten = new Map(), leute = new Map(), { treffer } = spielstand(nachrichten, jetzt);
+  const plaene = new Map(), wetten = new Map(), { treffer } = spielstand(nachrichten, jetzt);
   for (const e of ereignisse) {
     if (e.art === "turnier" && e.t?.id) plaene.set(e.t.id, e.t);
-    if (e.art === "wetten-neu") { wetten.clear(); leute.clear(); } // zurückgesetzt: Was davor gesetzt und gemeldet wurde, zählt nicht mehr. Der Plan bleibt.
+    if (e.art === "wetten-neu") wetten.clear(); // abgerechnet: Was davor gesetzt wurde, zählt nicht mehr. Der Plan bleibt.
     if (e.art !== "wette") continue;
-    const wer = e.name.toLowerCase(), platz = e.wette && JSON.stringify([wer, e.wette.plan, e.wette.spiel]);
-    leute.set(wer, { wer, name: e.name, wurf: e.wurf, sieg: 0 });
-    if (platz && !wetten.has(platz)) wetten.set(platz, { wer, name: e.name, zeit: e.zeit, ...e.wette });
+    const wer = e.name.toLowerCase(), platz = JSON.stringify([wer, e.wette.plan, e.wette.spiel]);
+    if (!wetten.has(platz)) wetten.set(platz, { wer, name: e.name, zeit: e.zeit, ...e.wette });
   }
   for (const wette of wetten.values()) {
     wette.fach = wettQuote(plaene.get(wette.plan), wette, treffer);
     wette.verteilen = Math.ceil(wette.einsatz * wette.fach);
     wette.gewonnen = wettAusgang(plaene.get(wette.plan), wette);
-    if (wette.gewonnen) leute.get(wette.wer).sieg += 2 * wette.einsatz * wette.fach; // ein richtiger Sieger bringt doppelt so viele Punkte wie Schlücke gesetzt, mal Quote
   }
-  return { wetten: [...wetten.values()], leute: [...leute.values()] };
+  return { wetten: [...wetten.values()] };
 }
 
 // Geht die Zahl der Spieler nicht auf, werden die Teams so gleich wie möglich. Allein spielt niemand, solange es anders geht:
@@ -536,40 +542,117 @@ function spielstand(nachrichten, jetzt) {
 // wetten = [{ t, plan, spiel, i, fach }] (fach 2, wenn das Team beim Setzen hinten lag), treffer aus spielstand(), t = der Plan von jetzt.
 // Läuft das Spiel nicht mehr und kein Treffer hat entschieden, ist die Wette verfallen: nichts gewonnen, nichts zu trinken.
 // shortcut: Die Treffer kommen nur vom Kanal. Ohne Netz steht eine entschiedene Wette als offen da; dann müssten sie wie die Scan-Zeiten auf dem Handy liegen.
-const NAECHSTER = { punkte: 2, verteilen: 1, trinken: 1 };
+const NAECHSTER = { verteilen: 1, trinken: 1 };
 function naechsterStand(wetten, treffer, t) {
   const spiel = t ? laufendesSpiel(t) : null, laeuft = spiel && t.id + "|" + spiel.r + "-" + spiel.m;
-  let punkte = 0;
-  const liste = wetten.map(w => {
+  return { liste: wetten.map(w => {
     const ab = w.t + WETT_VORLAUF, scan = treffer.find(x => x.plan === w.plan && x.spiel === w.spiel && x.zeit >= ab);
     if (!scan) return { ...w, ab, aus: null, verfallen: !!t && laeuft !== w.plan + "|" + w.spiel };
     const aus = scan.i === w.i;
-    if (aus) punkte += NAECHSTER.punkte * w.fach;
-    return { ...w, ab, aus, verfallen: false, punkte: aus ? NAECHSTER.punkte * w.fach : 0, verteilen: aus ? NAECHSTER.verteilen * w.fach : 0, trinken: aus ? 0 : NAECHSTER.trinken };
-  });
-  return { punkte, liste };
+    return { ...w, ab, aus, verfallen: false, zeit: scan.zeit, verteilen: aus ? NAECHSTER.verteilen * w.fach : 0, trinken: aus ? 0 : NAECHSTER.trinken };
+  }) };
 }
 
 // --- Nächste Sorte: Welche Sorte Becher fällt als Nächstes? Der erste gescannte Becher nach dem Vorlauf entscheidet, egal auf welcher Seite.
-// Braucht kein Turnier. Punkte und Schlücke folgen der Seltenheit im Dreieck: 4 Schluck, 3 Trickshot, 2 Duell, 1 Königsbecher.
-// shortcut: feste Punkte, auch wenn von einer Sorte kein Becher mehr steht. Die App weiß nicht sicher, welche Becher noch stehen (Karten stellen welche zurück).
-const SORTE = { punkte: { s: 2, t: 3, c: 5, k: 10 }, verteilen: { s: 1, t: 2, c: 3, k: 5 }, trinken: 1 };
-const gueltigeSorte = k => (typeof k === "string" && Object.hasOwn(SORTE.punkte, k) ? k : "");
+// Braucht kein Turnier. Die Schlücke folgen der Seltenheit im Dreieck: 4 Schluck, 3 Trickshot, 2 Duell, 1 Königsbecher.
+// shortcut: feste Schlücke, auch wenn von einer Sorte kein Becher mehr steht. Die App weiß nicht sicher, welche Becher noch stehen (Karten stellen welche zurück).
+const SORTE = { verteilen: { s: 1, t: 2, c: 3, k: 5 }, trinken: 1 };
+const gueltigeSorte = k => (typeof k === "string" && Object.hasOwn(SORTE.verteilen, k) ? k : "");
 // Die gescannten Becher mit Sorte, der Reihe nach: [{ zeit in ms, k }]
 function sortenTreffer(nachrichten, jetzt) {
   return nachrichten.map(n => tischEreignis(n, jetzt)).filter(e => e?.art === "treffer" && e.k).sort((a, b) => a.zeit - b.zeit || a.z - b.z).map(e => ({ zeit: e.zeit * 1000, k: e.k }));
 }
 // wetten = [{ t, k }], treffer aus sortenTreffer()
 function sorteStand(wetten, treffer) {
-  let punkte = 0;
-  const liste = wetten.map(w => {
+  return { liste: wetten.map(w => {
     const ab = w.t + WETT_VORLAUF, scan = treffer.find(x => x.zeit >= ab);
     if (!scan) return { ...w, ab, aus: null };
     const aus = scan.k === w.k;
-    if (aus) punkte += SORTE.punkte[w.k];
-    return { ...w, ab, aus, gefallen: scan.k, punkte: aus ? SORTE.punkte[w.k] : 0, verteilen: aus ? SORTE.verteilen[w.k] : 0, trinken: aus ? 0 : SORTE.trinken };
-  });
-  return { punkte, liste };
+    return { ...w, ab, aus, gefallen: scan.k, zeit: scan.zeit, verteilen: aus ? SORTE.verteilen[w.k] : 0, trinken: aus ? 0 : SORTE.trinken };
+  }) };
 }
 
-if (typeof module !== "undefined") module.exports = { schluckZahl, sorteStand, sortenTreffer, SORTE, gueltigeSorte, zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, gueltigeSeite, seiteAusCode, laufendesSpiel, werferName, mitWerfer, spielstand, naechsterStand, NAECHSTER, siegQuote, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+// ---------- Abrechnung ----------
+// Statt Punkten zählt, was jemand verteilen darf und was er trinken muss. Beides steht einzeln da und wird nicht verrechnet (Felix am 12.12.2026).
+// Abgerechnet wird nach jedem dritten gescannten Becher, am Ende eines Spiels und wenn der Spielleiter es antippt. Dazwischen liegt ein Abschnitt,
+// er heißt nach der Zeit seines Beginns in ms (0 vor der ersten Abrechnung). Die Abrechnung steht da, bis der nächste Becher getroffen wird.
+// shortcut: Gezählt wird ab der letzten Abrechnung, sonst ab der ältesten Nachricht. Nach zwölf Stunden ohne Abrechnung verschiebt sich der Takt einmal;
+// dann müsste der Dienst die Becher durchzählen.
+const ABRECHNUNG_BECHER = 3, ABRECHNUNG_NAH = 120000;
+const BUCH_ARTEN = { treffer: "Treffer", naechster: "Nächster", sorte: "Sorte", sieger: "Sieger", roulette: "Roulette", automat: "Automat", karten: "17 und 4" };
+const BUCH_ABSCHNITTE = 6; // so viele Abschnitte merkt sich ein Konto, ältere sind längst abgerechnet
+// schnitte = die Abrechnungen bisher, [{ zeit, grund: "becher" | "ende" | "neu", mit }]. mit: gehört zur Abrechnung davor, weil kein Becher dazwischen lag
+// und keine zwei Minuten (letzter Becher eines Spiels, kurz darauf trägt der Spielleiter den Sieger ein).
+// offen = der laufende Abschnitt, faellig = die Abschnitte der Abrechnung, die gerade dasteht (leer, wenn keine), fehlen = Becher bis zur nächsten.
+function abrechnungsLage(nachrichten, jetzt) {
+  const ereignisse = nachrichten.map(n => tischEreignis(n, jetzt)).filter(e => e && (e.art === "treffer" || e.art === "wetten-neu" || (e.art === "turnier" && e.t?.id))).sort((a, b) => a.zeit - b.zeit || a.z - b.z);
+  const schnitte = [], plaene = new Map();
+  let becher = 0, letzterBecher = 0;
+  const schnitt = (zeit, mehr) => {
+    const davor = schnitte.at(-1);
+    becher = 0;
+    if (davor?.zeit === zeit) return void Object.assign(davor, mehr); // dieselbe Sekunde: eine Abrechnung
+    schnitte.push({ zeit, mit: !!davor && mehr.grund !== "becher" && letzterBecher <= davor.zeit && zeit - davor.zeit <= ABRECHNUNG_NAH, ...mehr });
+  };
+  for (const e of ereignisse) {
+    const zeit = e.zeit * 1000;
+    if (e.art === "treffer") { letzterBecher = zeit; if (++becher === ABRECHNUNG_BECHER) schnitt(zeit, { grund: "becher" }); }
+    else if (e.art === "wetten-neu") schnitt(zeit, { grund: "neu" });
+    else {
+      // Spielende: Im Plan steht ein Sieger, der vorher nicht dastand
+      const vorher = plaene.get(e.t.id);
+      plaene.set(e.t.id, e.t);
+      if (vorher) for (let r = 0; r < rundenAnzahl(e.t); r++) for (let m = 0; m < e.t.runde1.length >> r; m++) {
+        const wer = sieger(e.t, r, m);
+        if (wer && paarung(e.t, r, m)[1] !== null && sieger(vorher, r, m) !== wer) schnitt(zeit, { grund: "ende", plan: e.t.id, spiel: r + "-" + m, sieger: wer, runden: rundenAnzahl(e.t) });
+      }
+    }
+  }
+  const letzter = schnitte.at(-1) ?? null, faellig = [];
+  if (letzter && letzterBecher <= letzter.zeit) for (let i = schnitte.length - 1; i >= 0; i--) { faellig.push(schnitte[i - 1]?.zeit ?? 0); if (!schnitte[i].mit) break; }
+  return { schnitte, letzter, offen: letzter?.zeit ?? 0, faellig, fehlen: ABRECHNUNG_BECHER - becher };
+}
+// In welchen Abschnitt gehört ein Ergebnis, das sich zur Zeit „zeit“ entschieden hat? Was die Abrechnung noch entschieden hat (der dritte Becher selbst,
+// der Sieger) oder was ein Handy erst jetzt erfährt, steht mit in der Abrechnung, solange sie dasteht. Sonst zählt es für die nächste: So geht nichts verloren.
+const buchAbschnitt = (lage, zeit) => (lage.faellig.length && zeit <= lage.letzter.zeit ? lage.faellig[0] : lage.offen);
+// Das Buch eines Kontos: Abschnitt → Spielart → [verteilen, trinken]. Wie alles aus dem Speicher und vom Kanal wird es geprüft.
+const schluckPaar = x => Array.isArray(x) && x.length === 2 && x.every(zahl => Number.isInteger(zahl) && zahl >= 0 && zahl <= 9999);
+function gueltigePosten(wert) {
+  if (!wert || typeof wert !== "object" || Array.isArray(wert)) return null;
+  return Object.fromEntries(Object.keys(BUCH_ARTEN).filter(art => Object.hasOwn(wert, art) && schluckPaar(wert[art]) && (wert[art][0] || wert[art][1])).map(art => [art, [...wert[art]]]));
+}
+const neuesteAbschnitte = eintraege => eintraege.filter(([p]) => /^\d{1,15}$/.test(p)).sort((a, b) => b[0] - a[0]).slice(0, BUCH_ABSCHNITTE);
+function gueltigesBuch(wert) {
+  if (!wert || typeof wert !== "object" || Array.isArray(wert)) return {};
+  return Object.fromEntries(neuesteAbschnitte(Object.entries(wert).map(([p, posten]) => [p, gueltigePosten(posten)]).filter(([, posten]) => posten && Object.keys(posten).length)));
+}
+// Bucht Schlücke in den Abschnitt p. Negative Zahlen nehmen eine Buchung zurück.
+function gebucht(buch, p, art, verteilen, trinken) {
+  const alt = buch[p]?.[art] ?? [0, 0], neu = [Math.max(0, alt[0] + verteilen), Math.max(0, alt[1] + trinken)];
+  return neu[0] === alt[0] && neu[1] === alt[1] ? buch : gueltigesBuch({ ...buch, [p]: { ...buch[p], [art]: neu } });
+}
+// Die Tafel: pro Name, was er in den genannten Abschnitten verteilt und trinkt, mit den Posten je Spielart. Wer am meisten verteilt, steht oben.
+// meldungen = Ereignisse „stand“ vom Kanal (pro Name und Abschnitt zählt die neueste), eigene = die Konten dieses Handys: Ihr Buch ist frischer als ihre Meldung.
+// shortcut: Steht ein Name auf zwei Handys, sehen die anderen nur die neuere Meldung; dann müssten die Handys ihre Bücher zusammenlegen.
+function tafelStand(meldungen, eigene, abschnitte) {
+  const zeilen = new Map(), neueste = new Map(), meine = new Set(eigene.map(k => k.name.toLowerCase()));
+  const dazu = (name, posten) => {
+    const zeile = zeilen.get(name.toLowerCase()) ?? { name, verteilen: 0, trinken: 0, posten: {} };
+    for (const [art, [v, t]] of Object.entries(posten ?? {})) {
+      zeile.posten[art] = [(zeile.posten[art]?.[0] ?? 0) + v, (zeile.posten[art]?.[1] ?? 0) + t];
+      zeile.verteilen += v; zeile.trinken += t;
+    }
+    zeilen.set(name.toLowerCase(), zeile);
+  };
+  for (const e of meldungen) {
+    const platz = e.p + "|" + e.name.toLowerCase();
+    if (abschnitte.includes(e.p) && !meine.has(e.name.toLowerCase()) && (!neueste.has(platz) || neuereRunde(neueste.get(platz), e) === e)) neueste.set(platz, e);
+  }
+  for (const e of neueste.values()) dazu(e.name, e.posten);
+  for (const k of eigene) for (const p of abschnitte) dazu(k.name, k.buch[p]);
+  return [...zeilen.values()].filter(z => z.verteilen || z.trinken).sort((x, y) => y.verteilen - x.verteilen || x.trinken - y.trinken || x.name.localeCompare(y.name, "de"));
+}
+// „Treffer +3 −1, Automat −1“: woraus die Zahlen einer Zeile entstanden sind
+const postenText = posten => Object.entries(BUCH_ARTEN).filter(([art]) => posten[art]?.some(Boolean)).map(([art, name]) => name + (posten[art][0] ? " +" + posten[art][0] : "") + (posten[art][1] ? " −" + posten[art][1] : "")).join(", ");
+
+if (typeof module !== "undefined") module.exports = { ABRECHNUNG_BECHER, BUCH_ARTEN, abrechnungsLage, buchAbschnitt, gueltigePosten, gueltigesBuch, gebucht, tafelStand, postenText, schluckZahl, sorteStand, sortenTreffer, SORTE, gueltigeSorte, zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, gueltigeSeite, seiteAusCode, laufendesSpiel, werferName, mitWerfer, spielstand, naechsterStand, NAECHSTER, siegQuote, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };

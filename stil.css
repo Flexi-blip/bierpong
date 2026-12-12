@@ -446,9 +446,10 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 #w-form .zeile { margin-bottom: .5rem; }
 #w-weg { width: auto; padding-inline: 0; }
 .reiter { display: flex; margin: .75rem -1.25rem 0; padding: 0 .6rem; }
-.reiter button { flex: 1 1 auto; min-height: 3rem; padding: .2rem .35rem 0; border: 0; border-bottom: 5px solid transparent; background: none; color: rgb(255 255 255 / .8); font: 800 1rem/1.1 var(--kopf); font-stretch: 85%; white-space: nowrap; cursor: pointer; }
+.reiter button { position: relative; flex: 1 1 auto; min-height: 3rem; padding: .2rem .35rem 0; border: 0; border-bottom: 5px solid transparent; background: none; color: rgb(255 255 255 / .8); font: 800 1rem/1.1 var(--kopf); font-stretch: 85%; white-space: nowrap; cursor: pointer; }
 .reiter button[aria-pressed="true"] { color: var(--weiss); border-bottom-color: var(--ball); }
-.reiter .offen::after { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-left: .3rem; border-radius: 50%; background: var(--ball); vertical-align: .12em; } /* hier läuft eine Wette des gewählten Namens */
+/* Der Punkt: Hier läuft eine Wette des gewählten Namens, bei „Runde“ steht die Abrechnung da. Er sitzt in der Ecke und braucht keinen Platz, sonst passen vier Reiter mit Punkt nicht auf ein schmales Handy. */
+.reiter .offen::after { content: ""; position: absolute; top: .45rem; right: .1rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--ball); }
 #wetten > section > h3:not(:first-child) { margin-top: 1.25rem; }
 #wetten > section > .klein:last-child { margin-bottom: 0; }
 /* Sorte: ein Punkt in der Farbe des Bechers */
@@ -508,8 +509,8 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .pillen .knopf { width: auto; margin: 0; padding: .7rem 1.1rem; font-size: 1rem; }
 .becher.gemischt { animation: platsch .4s; }
 @media (prefers-reduced-motion: reduce) { .rad { transition: none; } }
-.ergebnis, .wettliste, .rang { margin: 0 0 1rem; padding: 0; list-style: none; }
-.ergebnis:empty, .wettliste:empty, .rang:empty, #w-sieg-hinweis:empty, #w-konten:empty, #w-treffer:empty, #n-hinweis:empty, #n-konten:empty, #n-regel:empty, #s-konten:empty, #s-regel:empty, #w-unter:empty { display: none; }
+.ergebnis, .wettliste, .runde { margin: 0 0 1rem; padding: 0; list-style: none; }
+.ergebnis:empty, .wettliste:empty, .runde:empty, #r-grund:empty, #w-sieg-hinweis:empty, #w-konten:empty, #w-treffer:empty, #n-hinweis:empty, #n-konten:empty, #n-regel:empty, #s-konten:empty, #s-regel:empty, #w-unter:empty { display: none; }
 /* Der Spielstand: die Teams links und rechts, die Treffer groß in der Mitte */
 /* Anzeigetafel: je Team eine Zeile, der Name links, die Treffer rechts. So passt auch ein langer Teamname. */
 .stand { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .4rem 1rem; margin-bottom: 1rem; padding: .8rem 1rem; border: var(--linie); border-radius: .75rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 100%; hyphens: auto; overflow-wrap: anywhere; }
@@ -523,11 +524,19 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .wettspiel { margin-bottom: 1.5rem; }
 .wettspiel .knopf { margin-bottom: .75rem; }
 .wettliste li { padding: .35rem 0; border-top: 1px solid rgb(255 255 255 / .35); overflow-wrap: anywhere; }
-.rang { counter-reset: platz; }
-.rang li { counter-increment: platz; display: flex; align-items: baseline; gap: .6rem; padding: .6rem 0; border-top: 1px solid rgb(255 255 255 / .35); font: 700 1.0625rem/1.2 var(--kopf); }
-.rang li::before { content: counter(platz) "."; min-width: 1.5rem; }
-.rang li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.rang li small { display: block; font: 400 .875rem/1.3 system-ui, sans-serif; }
+/* Runde: pro Name, was er verteilt und was er trinkt, als zwei Zahlen. Darunter klein, woraus sie entstanden sind. */
+.runde li { display: flex; align-items: center; gap: .75rem; padding: .6rem 0; border-top: 1px solid rgb(255 255 255 / .35); font: 700 1.125rem/1.2 var(--kopf); }
+.runde li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.runde small { display: block; margin-top: .2rem; font: 400 .875rem/1.3 system-ui, sans-serif; }
+.runde li > div { display: flex; gap: .75rem; }
+.runde b { font: 800 1.75rem/1 var(--kopf); font-variant-numeric: tabular-nums; }
+.runde b.plus { color: var(--ball); }
+/* Die Abrechnung in Worten: verteilen in Orange, trinken in Weiß, wie Gewonnen und Verloren bei den Wetten */
+.runde.ende li > div { flex-direction: column; align-items: stretch; gap: .35rem; }
+.runde.ende b { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; padding: .35rem .7rem; border-radius: .6rem; background: var(--weiss); color: var(--tinte); font-size: 1rem; }
+.runde.ende b.plus { background: var(--ball); }
+.runde.ende b i { font: 800 1.5rem/1 var(--kopf); font-variant-numeric: tabular-nums; }
+#r-faellig { margin-bottom: 1.5rem; }
 #wetten .fehler + .klein, #wetten .knopf + .fehler, #wetten .knopf + .klein { margin-top: 1rem; }
 
 /* ---------- Scanner: Kamerabild mit Rahmen, darunter die Becher zum Antippen ---------- */

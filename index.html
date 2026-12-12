@@ -160,12 +160,18 @@
     <div id="w-spiele"></div>
     <p id="w-status" class="fehler" role="alert"></p>
   </section>
-  <section data-reiter="wetten" data-unter="rang" aria-label="Wettkönig" hidden>
-    <p id="w-rang-leer">Noch keine Punkte.</p>
-    <ol id="w-rang" class="rang"></ol>
-    <button id="w-melden" class="knopf leise" type="button">Punkte für alle eintragen</button>
-    <p id="w-melde-status" class="fehler" role="alert"></p>
-    <p class="klein">Am Ende verteilt der Erste 5 Schlücke, der Letzte trinkt 3.</p>
+  <section data-reiter="wetten" data-unter="runde" aria-label="Runde" hidden>
+    <div id="r-faellig" hidden>
+      <h3>Abrechnung</h3>
+      <p id="r-grund"></p>
+      <ol id="r-abrechnung" class="runde ende"></ol>
+      <p id="r-nichts">Niemand verteilt oder trinkt.</p>
+      <p class="klein">Steht da, bis der nächste Becher getroffen wird.</p>
+    </div>
+    <h3 id="r-titel"></h3>
+    <p id="r-leer">Noch nichts entschieden.</p>
+    <ol id="r-laeuft" class="runde"></ol>
+    <p id="r-regel" class="klein"></p>
   </section>
   <section data-reiter="casino" data-unter="roulette" aria-label="Roulette" hidden>
     <p>Jeder gescannte Becher dreht den Kessel.</p>
@@ -255,8 +261,8 @@
   </section>
   <section aria-labelledby="l-wetten-titel">
     <h2 id="l-wetten-titel">Wettbüro</h2>
-    <p>Punkte, Serien und offene Wetten bei allen auf null. Die Namen bleiben.</p>
-    <button id="l-wetten-neu" class="knopf leise" type="button">Wetten zurücksetzen</button>
+    <p>Rechnet sofort für alle ab. Offene Wetten und Serien sind danach weg, die Namen bleiben.</p>
+    <button id="l-wetten-neu" class="knopf leise" type="button">Jetzt abrechnen</button>
     <p id="l-wetten-status" role="status"></p>
   </section>
   <section aria-labelledby="l-mit-titel">
