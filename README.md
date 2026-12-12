@@ -47,7 +47,7 @@ Jede Runde spielt in ihrer eigenen Lobby. Teams, Turnierplan, Wetten und Härteg
 
 ## Wettbüro und Casino
 
-Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht werfen. Die Seite hat zwei Reiter: „Wetten“ mit Treffer-Wette und Siegerwette, „Casino“ mit Roulette, Automat und 17 und 4. Namen, Scans und Rangliste gelten für beide. Ein Handy reicht für mehrere Leute: Jeder trägt seinen Namen ein, bis zu acht pro Handy. Welcher Reiter zuletzt offen war, merkt sich das Handy (`bierpong-reiter`), `?p=wetten#casino` öffnet direkt das Casino.
+Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht werfen. Die Seite hat zwei Reiter: „Wetten“ mit Treffer-Wette, Nächster Treffer und Siegerwette, „Casino“ mit Roulette, Automat und 17 und 4. Namen, Scans und Rangliste gelten für beide. Ein Handy reicht für mehrere Leute: Jeder trägt seinen Namen ein, bis zu acht pro Handy. Welcher Reiter zuletzt offen war, merkt sich das Handy (`bierpong-reiter`), `?p=wetten#casino` öffnet direkt das Casino.
 
 **Treffer-Wette.** Fällt in den nächsten Minuten ein Becher? Ein Tipp setzt die Wette, danach tippt niemand mehr etwas an:
 
@@ -71,14 +71,19 @@ Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht we
 
 Wer am Automaten und bei 17 und 4 spielt, wählt bei mehreren Namen unter „Wer spielt?“.
 
-**Siegerwette.** Wer einen Namen eingetragen hat, setzt 1 bis 5 Schlücke auf ein Team in einem offenen Spiel des Turnierplans. Pro Name und Spiel zählt die erste Wette. Tippt der Spielleiter im Turnierplan den Sieger an, rechnet jedes Handy von selbst ab: Verlierer trinken ihren Einsatz, Gewinner verteilen ihn und bekommen doppelt so viele Punkte. Jeder Turnierplan trägt dafür eine zufällige Kennung, damit ein neues Turnier keine alten Wetten erbt.
+**Spielstand.** Jeder Becher-Sticker kennt seine Tischseite. Wird ein Hopfen-Becher gescannt, hat das Team auf der Malz-Seite getroffen, und umgekehrt. Daraus zählt jedes Handy die Treffer des laufenden Spiels: Sie stehen im Turnierplan am Spiel und im Wettbüro über „Nächster Treffer“. Dafür muss ein Turnierplan laufen, und es zählen nur Sticker mit Tischseite.
 
-**Wettkönig.** Die Rangliste zählt die Punkte aus Treffer-Wette, Casino und Siegerwette. Die Punkte aus Treffer-Wette und Casino trägt jeder mit „Punkte für alle eintragen“ ein, mit jeder Siegerwette gehen sie automatisch mit.
+**Nächster Treffer.** Ein Tipp darauf, welches Team als Nächstes trifft. Der nächste gescannte Becher mit Tischseite entscheidet, frühestens 20 Sekunden nach dem Tipp. Richtig: 2 Punkte, einen Schluck verteilen. Falsch: einen Schluck trinken. Wer auf das Team setzt, das gerade hinten liegt, bekommt das Doppelte. Endet das Spiel vorher, verfällt der Tipp. Die Tipps liegen nur auf dem Handy, die Werte stehen als `NAECHSTER` in `logik.js`.
+
+**Siegerwette.** Wer einen Namen eingetragen hat, setzt 1 bis 5 Schlücke auf ein Team in einem offenen Spiel des Turnierplans. Pro Name und Spiel zählt die erste Wette. Tippt der Spielleiter im Turnierplan den Sieger an, rechnet jedes Handy von selbst ab: Verlierer trinken ihren Einsatz, Gewinner verteilen ihn und bekommen doppelt so viele Punkte. Der Spielstand beim Setzen bestimmt die Quote (`siegQuote` in `logik.js`): Liegt das Team zwei Treffer vorn, zählt der Gewinn halb, bei zwei Treffern Rückstand doppelt, bei vier dreifach. Wer verliert, trinkt immer den ganzen Einsatz. Jeder Turnierplan trägt dafür eine zufällige Kennung, damit ein neues Turnier keine alten Wetten erbt.
+
+**Wettkönig.** Die Rangliste zählt die Punkte aus Treffer-Wette, Nächster Treffer, Casino und Siegerwette. Die Punkte aus Treffer-Wette, Nächster Treffer und Casino trägt jeder mit „Punkte für alle eintragen“ ein, mit jeder Siegerwette gehen sie automatisch mit.
 
 Grenzen:
 
 - Scannt jemand ohne Empfang, kommt der Treffer nicht an und zählt für keine Wette.
-- Das System weiß nicht, welches Team getroffen hat, nur dass ein Becher gescannt wurde. Es zählt der Moment des Scannens, nicht der des Wurfs.
+- Welches Team getroffen hat, weiß das System nur aus der Tischseite auf dem Sticker und dem Turnierplan. Stehen die Teams auf der falschen Seite, zählt der Treffer für das falsche Team. Es zählt der Moment des Scannens, nicht der des Wurfs.
+- Ein Sticker, der zweimal gescannt wird, zählt zweimal. Den Sieger eines Spiels tippt weiter der Spielleiter an, weil Karten Becher zurückstellen oder wegnehmen.
 - Jeder gescannte Becher, jede Siegerwette und jedes Eintragen der Punkte ist eine Nachricht auf dem Tisch-Kanal der Lobby und zählt zu den 5000 am Tag (siehe unten). Ein Spiel hat höchstens 19 Treffer.
 - Wer wettet, wird nur am Namen erkannt. Namen, Wetten und Punkte sind wie die Anmeldungen für jeden lesbar, der den Lobby-Code kennt.
 

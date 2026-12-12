@@ -421,7 +421,7 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .wetter h3 { padding-right: 2.5rem; overflow-wrap: anywhere; }
 .wetter > button { position: absolute; top: .15rem; right: .15rem; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: none; color: inherit; font: 400 1.5rem/1 system-ui, sans-serif; cursor: pointer; }
 .wetter .ergebnis, .wetter p { margin-bottom: .75rem; }
-.wetter .stufen:last-child, .wetter p:last-child { margin-bottom: 0; }
+.wetter .stufen:last-child, .wetter .spiel:last-child, .wetter p:last-child { margin-bottom: 0; }
 .wetter .laeuft { padding: .7rem .9rem; border: var(--linie); border-style: dashed; border-radius: .75rem; font-weight: 600; }
 .wetter .laeuft span { display: block; font: 800 1.6rem/1.2 var(--kopf); font-variant-numeric: tabular-nums; }
 .wetter .laeuft small { display: block; font-weight: 400; font-size: .9375rem; }
@@ -467,7 +467,14 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .becher.gemischt { animation: platsch .4s; }
 @media (prefers-reduced-motion: reduce) { .rad { transition: none; } }
 .ergebnis, .wettliste, .rang { margin: 0 0 1rem; padding: 0; list-style: none; }
-.ergebnis:empty, .wettliste:empty, .rang:empty, #w-sieg-hinweis:empty, #w-konten:empty, #w-treffer:empty { display: none; }
+.ergebnis:empty, .wettliste:empty, .rang:empty, #w-sieg-hinweis:empty, #w-konten:empty, #w-treffer:empty, #n-hinweis:empty, #n-konten:empty, #n-regel:empty { display: none; }
+/* Der Spielstand: die Teams links und rechts, die Treffer groß in der Mitte */
+/* Anzeigetafel: je Team eine Zeile, der Name links, die Treffer rechts. So passt auch ein langer Teamname. */
+.stand { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .4rem 1rem; margin-bottom: 1rem; padding: .8rem 1rem; border: var(--linie); border-radius: .75rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 100%; hyphens: auto; overflow-wrap: anywhere; }
+.stand strong { font-size: 1.75rem; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ball); }
+.team .quote { font-weight: 700; }
+#t-baum .team.mit-toren { position: relative; padding-right: 1.9rem; }
+#t-baum .tore { position: absolute; top: .45rem; right: .5rem; font: 800 1.0625rem/1.2 var(--kopf); font-stretch: 100%; font-variant-numeric: tabular-nums; }
 .ergebnis li { margin-bottom: .5rem; padding: .7rem .9rem; border-radius: .75rem; background: var(--weiss); color: var(--tinte); font-weight: 600; overflow-wrap: anywhere; }
 .ergebnis li.gut { background: var(--ball); }
 .wettspiel { margin-bottom: 1.5rem; }

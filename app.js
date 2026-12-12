@@ -163,12 +163,12 @@ async function qrLeser() {
 }
 // Ein gescannter Becher ist ein Treffer. Die Kartenseite meldet ihn auf dem Kanal, und das Wettbüro rechnet damit von selbst ab.
 const gescanntMerken = () => { try { sessionStorage.setItem("bierpong-scan", "1"); } catch {} };
-function trefferMelden() {
+function trefferMelden(seite) {
   let gescannt = false;
   try { gescannt = sessionStorage.getItem("bierpong-scan") === "1"; sessionStorage.removeItem("bierpong-scan"); } catch {}
   // Es zählt: von außen geöffnet (Kamera-App) oder aus dem Scanner der Seite. Es zählt nicht: neu geladen, Zurück-Taste.
   const frisch = (performance.getEntriesByType?.("navigation")[0]?.type ?? "navigate") === "navigate";
-  if (frisch && (gescannt || !document.referrer.startsWith(new URL("./", location.href).href))) tischSenden({ art: "treffer", z: Date.now() }).catch(() => {}); // ohne Netz gibt es die Karte trotzdem
+  if (frisch && (gescannt || !document.referrer.startsWith(new URL("./", location.href).href))) tischSenden({ art: "treffer", z: Date.now(), ...(seite && { s: seite }) }).catch(() => {}); // ohne Netz gibt es die Karte trotzdem
 }
 // nurLobby: vor dem Beitreten. Dann zählt nur der Lobby-Code, und es wird keine Karte gezogen.
 async function scannerOeffnen(nurLobby = false) {
@@ -553,7 +553,7 @@ function karteStarten(k) {
   $("k-neu").onclick = () => wechseln(`Übersprungen. Trink ${preis()}.`);
   zeige("karte"); // erst zeigen, dann einpassen: versteckt lässt sich nichts messen
   neueKarte();
-  trefferMelden();
+  trefferMelden(seite);
   // Der Plan kann seit dem letzten Scan weitergegangen sein: einmal nachlesen und den Namen berichtigen
   if (lobby && seite) tischLesen().then(nachrichten => {
     if (!nachrichten) return;
@@ -574,7 +574,8 @@ function turnierStarten() {
   const KEY = "bierpong-turnier", STEMPEL = "bierpong-turnier-stand";
   const marke = s => el("b", { class: "seite", "aria-hidden": "true" }, SEITEN[s][0]);
   $("t-seiten").replaceChildren(marke("a"), ` ${SEITEN.a}, `, marke("b"), ` ${SEITEN.b}: die Tischseite, wie auf den Stickern.`);
-  let t = lies(KEY), gefeiert = null, bereit = false;
+  let t = lies(KEY), gefeiert = null, bereit = false, staende = new Map(), standBild = "[]";
+  const bekannt = new Map();
   // Der Plan gilt für alle Handys: Jede Änderung geht als ganzer Plan auf den Kanal, und überall zählt der neueste.
   // Der Stempel (Zeit des Dienstes, Zähler dieses Handys) sagt, wie neu der Plan hier ist.
   const alt = lies(STEMPEL), eigene = new Set();
@@ -606,12 +607,14 @@ function turnierStarten() {
       for (let m = 0; m < t.runde1.length >> r; m++) {
         const [a, b] = paarung(t, r, m), gewinner = sieger(t, r, m);
         if (r === 0 && b === null) continue; // Freilos: kein Spiel, das Team steht gleich in der nächsten Runde
+        const tore = t.id ? staende.get(`${t.id}|${r}-${m}`) : null; // Treffer aus gescannten Bechern, sobald es welche gibt
         const feld = (name, i) => {
           const platz = `${r}-${m}-${i}`, gewonnen = name !== null && name === gewinner;
           // Geloste Teams heißen „Name (wer drin ist)“: der Name groß, die Mitglieder klein darunter
           const [titel, mitglieder] = name === null ? ["noch offen", ""] : teamTeile(name);
           const laeuft = dran && dran.r === r && dran.m === m;
-          const inhalt = [...(laeuft ? [el("b", { class: "seite", "aria-hidden": "true" }, SEITEN["ab"[i]][0]), " "] : []), titel, ...(mitglieder ? [" ", el("span", {}, mitglieder)] : [])], klasse = "team" + (name === null ? " offen" : "");
+          const inhalt = [...(tore ? [el("b", { class: "tore", "aria-hidden": "true" }, String(tore[i]))] : []), ...(laeuft ? [marke("ab"[i]), " "] : []), titel, ...(mitglieder ? [" ", el("span", {}, mitglieder)] : [])];
+          const klasse = "team" + (name === null ? " offen" : "") + (tore ? " mit-toren" : "");
           let zelle;
           if (leiter) { // nur der Spielleiter tippt Sieger an, alle anderen sehen den Plan
             zelle = el("button", { type: "button", class: klasse, "data-platz": platz, "aria-pressed": gewonnen }, ...inhalt);
@@ -627,7 +630,7 @@ function turnierStarten() {
         };
         const [oben, unten] = zufluss(t, r, m);
         const ast = el("div", { class: "ast" + (oben ? " von-oben" : "") + (unten ? " von-unten" : "") },
-          el("div", { class: "spiel", role: "group", "aria-label": `${rundenName(r, runden)}: ${a ?? "noch offen"} gegen ${b ?? "noch offen"}${gewinner ? ", gewonnen hat " + gewinner : ""}${dran && dran.r === r && dran.m === m ? `, läuft jetzt, das erste Team auf der Seite ${SEITEN.a}, das zweite auf der Seite ${SEITEN.b}` : ""}` }, feld(a, 0), feld(b, 1)));
+          el("div", { class: "spiel", role: "group", "aria-label": `${rundenName(r, runden)}: ${a ?? "noch offen"} gegen ${b ?? "noch offen"}${tore ? `, Stand ${tore[0]} zu ${tore[1]}` : ""}${gewinner ? ", gewonnen hat " + gewinner : ""}${dran && dran.r === r && dran.m === m ? `, läuft jetzt, das erste Team auf der Seite ${SEITEN.a}, das zweite auf der Seite ${SEITEN.b}` : ""}` }, feld(a, 0), feld(b, 1)));
         ast.style.gridColumn = r + 1;
         ast.style.gridRow = `${m * 2 ** r + 2} / span ${2 ** r}`; // Zeile 1 gehört den Überschriften
         baum.push(ast);
@@ -688,11 +691,18 @@ function turnierStarten() {
   } catch {}
   // Was andere Handys ändern, kommt über den Kanal: neuer als der Stand hier, dann gilt es
   tischHoeren(nachrichten => {
-    const neu = turnierStand(nachrichten, Date.now());
-    if (!neu || eigene.has(neu.z) || (neu.zeit === stempel.zeit && neu.z === stempel.z) || neuereRunde(stempel, neu) !== neu) return;
-    t = neu.t;
-    merke(KEY, t);
-    merke(STEMPEL, stempel = { zeit: neu.zeit, z: neu.z });
+    // Der Spielstand kommt aus allen Nachrichten zusammen: den Scans mit Tischseite und dem Plan, wie er jeweils galt
+    for (const n of nachrichten) if (n && typeof n.id === "string") bekannt.set(n.id, n);
+    staende = spielstand([...bekannt.values()], Date.now()).stand;
+    const bild = JSON.stringify([...staende]), neu = turnierStand(nachrichten, Date.now());
+    const planNeu = neu && !eigene.has(neu.z) && !(neu.zeit === stempel.zeit && neu.z === stempel.z) && neuereRunde(stempel, neu) === neu;
+    if (planNeu) {
+      t = neu.t;
+      merke(KEY, t);
+      merke(STEMPEL, stempel = { zeit: neu.zeit, z: neu.z });
+    }
+    if (!planNeu && bild === standBild) return;
+    standBild = bild;
     sanft(() => malen());
   });
 
@@ -876,7 +886,11 @@ function wettenStarten() {
   let gesehen = Number(lies(KESSEL_GESEHEN) ?? Math.max(0, ...treffer)) || 0, dreht = 0, umdrehungen = 0, kesselImBild = false, enthuellt = false;
   const sichtbar = () => [...treffer].filter(z => z <= gesehen);
   const rouletteVon = konto => rouletteStand(konto.roulette, sichtbar());
-  const punkteVon = konto => standVon(konto).punkte + rouletteVon(konto).punkte + konto.automat.punkte + konto.karten.punkte;
+  // Spielstand und Plan von jetzt, aus den Nachrichten des Kanals. malen() rechnet beides neu.
+  let spielJetzt = { treffer: [], stand: new Map() }, planJetzt = null;
+  const naechsterVon = konto => naechsterStand(konto.naechster, spielJetzt.treffer, planJetzt);
+  const punkteVon = konto => standVon(konto).punkte + rouletteVon(konto).punkte + naechsterVon(konto).punkte + konto.automat.punkte + konto.karten.punkte;
+  const quote = fach => ({ .5: "halb", 2: "doppelt", 3: "dreifach" })[fach];
   // Automat und 17 und 4 spielt, wer unter „Wer spielt?“ gewählt ist
   const spieler = () => konten.find(k => k.name === $("c-wer").value) ?? konten[0];
   const ansage = zahl => zahl === 0 ? "Null" : zahl + (kesselFarbe(zahl) === "rot" ? " Rot" : " Schwarz");
@@ -919,6 +933,28 @@ function wettenStarten() {
       ...(laeuft ? [el("p", { class: "laeuft", "data-f": "laeuft-" + i, tabindex: "-1" }, `${letzte.ja ? "Ein Becher fällt" : "Kein Becher fällt"} in ${dauer(letzte.minuten)}. Bringt ${punkteText(letzte.punkte)}.`,
           el("span", { "data-ab": letzte.ab, "data-bis": letzte.bis }, uhr(letzte, Date.now())))]
         : [...(letzte ? [el("ul", { class: "ergebnis" }, el("li", letzte.aus ? { class: "gut" } : {}, satz(letzte)))] : []), ...reihe(true, "Ein Becher fällt in"), ...reihe(false, "Kein Becher fällt in")]));
+  }
+
+  // --- Nächster Treffer: Ein Tipp auf das Team, das als Nächstes trifft. Der nächste gescannte Becher mit Tischseite entscheidet.
+  function naechsterKasten(konto, i, lauf, tore) {
+    const letzte = naechsterVon(konto).liste.at(-1), n = zahl => kartenText(`{${zahl}}`, runde.stufe), kurz = j => teamTeile(lauf.teams[j])[0];
+    if (letzte && letzte.aus === null && !letzte.verfallen) return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name),
+      el("p", { class: "laeuft", "data-f": "naechster-" + i, tabindex: "-1" }, "Trifft als Nächstes", el("span", {}, kurz(letzte.i)), el("small", { "data-ab": letzte.ab }, wartet(letzte.ab))));
+    const knoepfe = [0, 1].map(j => {
+      const fach = tore[j] < tore[1 - j] ? 2 : 1; // wer auf den Rückstand setzt, gewinnt doppelt
+      const knopf = el("button", { type: "button", class: "team", "data-f": `naechster-${i}-${j}` }, kurz(j), el("span", {}, punkteText(NAECHSTER.punkte * fach)));
+      knopf.onclick = () => {
+        aendere(konto.name, { naechster: [...konto.naechster, { t: Date.now(), plan: planJetzt.id, spiel: lauf.r + "-" + lauf.m, i: j, fach }], zuletzt: Date.now() });
+        brummen(25);
+        malen(`[data-f="naechster-${i}"]`);
+      };
+      return knopf;
+    });
+    return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name),
+      ...(letzte?.verfallen ? [el("p", { class: "klein" }, "Das Spiel war vorbei, bevor ein Becher fiel. Die Wette ist verfallen.")]
+        : letzte ? [el("ul", { class: "ergebnis" }, el("li", letzte.aus ? { class: "gut" } : {},
+          letzte.aus ? `Gewonnen: Dein Team hat getroffen. Verteile ${n(letzte.verteilen)}. +${punkteText(letzte.punkte)}.` : `Verloren: Das andere Team hat getroffen. Trink ${n(letzte.trinken)}.`))] : []),
+      el("div", { class: "spiel", role: "group", "aria-label": `Wer trifft als Nächstes, ${konto.name}?` }, ...knoepfe));
   }
 
   // --- Casino: Roulette. Der Kessel ist für alle derselbe, gesetzt wird pro Name.
@@ -1077,6 +1113,8 @@ function wettenStarten() {
     const jetzt = Date.now(), alle = [...bekannt.values()], t = turnierStand(alle, jetzt)?.t ?? null, stand = wettStand(alle, jetzt);
     const sieg = name => stand.leute.find(l => l.wer === klein(name))?.sieg ?? 0;
     let jubel = false;
+    spielJetzt = spielstand(alle, jetzt);
+    planJetzt = t;
 
     // --- Treffer-Wette
     // Das Namensfeld steht oben, bis der erste Name da ist. Danach rückt es zur Rangliste, die Spiele kommen zuerst.
@@ -1093,6 +1131,19 @@ function wettenStarten() {
     for (const k of konten) for (const w of standVon(k).liste) if (w.aus) {
       const platz = k.name + "|" + w.t;
       jubel ||= !gefeiert.has(platz) && jetzt - w.bis < 5 * 60000;
+      gefeiert.add(platz);
+    }
+
+    // --- Nächster Treffer: das laufende Spiel mit seinem Stand
+    const lauf = t?.id ? laufendesSpiel(t) : null, tore = (lauf && spielJetzt.stand.get(`${t.id}|${lauf.r}-${lauf.m}`)) ?? [0, 0];
+    $("n-stand").hidden = !lauf;
+    $("n-stand").replaceChildren(...(lauf ? [0, 1].flatMap(j => [el("span", {}, teamTeile(lauf.teams[j])[0]), " ", el("strong", {}, String(tore[j]))]) : []));
+    $("n-hinweis").textContent = !lauf ? "Dafür muss ein Spiel im Turnierplan laufen." : !konten.length ? "Erst oben einen Namen eintragen." : "";
+    $("n-konten").replaceChildren(...(lauf ? konten.map((k, i) => naechsterKasten(k, i, lauf, tore)) : []));
+    $("n-regel").textContent = lauf && konten.length ? kartenText(`Daneben heißt {${NAECHSTER.trinken}} trinken. Es zählen Becher mit ${SEITEN.a} oder ${SEITEN.b} auf dem Sticker.`, runde.stufe) : "";
+    for (const k of konten) for (const w of naechsterVon(k).liste) if (w.aus) {
+      const platz = k.name + "|naechster|" + w.t;
+      jubel ||= !gefeiert.has(platz) && jetzt - wach > 4000;
       gefeiert.add(platz);
     }
 
@@ -1125,14 +1176,15 @@ function wettenStarten() {
       const wetten = stand.wetten.filter(w => w.plan === t.id && w.spiel === spiel && (w.team === a || w.team === b));
       if (gewinner) {
         if (wetten.length) kaesten.push(el("section", { class: "wettspiel" }, el("h3", {}, `${rundenName(r, runden)}: ${teamTeile(gewinner)[0]} hat gewonnen`),
-          el("ul", { class: "ergebnis" }, ...wetten.map(w => el("li", w.gewonnen ? { class: "gut" } : {}, `${w.name} ${w.gewonnen ? "verteilt" : "trinkt"} ${schluecke(w.einsatz)}.`)))));
+          el("ul", { class: "ergebnis" }, ...wetten.map(w => el("li", w.gewonnen ? { class: "gut" } : {}, `${w.name} ${w.gewonnen ? "verteilt" : "trinkt"} ${schluecke(w.gewonnen ? w.verteilen : w.einsatz)}.`)))));
         continue;
       }
       offene++;
       const gewaehlt = [a, b].includes(auswahl[spiel]) ? auswahl[spiel] : null, darf = wer && !wetten.some(w => w.wer === klein(wer.name));
+      const toreHier = spielJetzt.stand.get(`${t.id}|${spiel}`) ?? [0, 0];
       const teamKnopf = (name, i) => {
-        const [kopf, mitglieder] = teamTeile(name), f = `team-${spiel}-${i}`;
-        const knopf = el("button", { type: "button", class: "team", "data-f": f, "aria-pressed": name === gewaehlt }, kopf, ...(mitglieder ? [" ", el("span", {}, mitglieder)] : []));
+        const [kopf, mitglieder] = teamTeile(name), f = `team-${spiel}-${i}`, fach = siegQuote(toreHier[i] - toreHier[1 - i]); // die Quote von jetzt: Rückstand bringt mehr, Vorsprung weniger
+        const knopf = el("button", { type: "button", class: "team", "data-f": f, "aria-pressed": name === gewaehlt }, kopf, ...(mitglieder ? [" ", el("span", {}, mitglieder)] : []), ...(fach !== 1 ? [" ", el("span", { class: "quote" }, `Gewinn zählt ${quote(fach)}`)] : []));
         knopf.onclick = () => { auswahl[spiel] = name; malen(`[data-f="${f}"]`); };
         return knopf;
       };
@@ -1141,7 +1193,7 @@ function wettenStarten() {
       setzen.onclick = () => senden({ art: "wette", name: wer.name, wurf: punkteVon(wer), wette: { plan: t.id, spiel, team: gewaehlt, einsatz } }, "w-status");
       kaesten.push(el("section", { class: "wettspiel" }, el("h3", {}, rundenName(r, runden)),
         ...(darf ? [el("div", { class: "spiel", role: "group", "aria-label": "Auf wen setzt du?" }, teamKnopf(a, 0), teamKnopf(b, 1)), setzen] : [el("p", {}, `${teamTeile(a)[0]} gegen ${teamTeile(b)[0]}`)]),
-        el("ul", { class: "wettliste" }, ...wetten.map(w => el("li", {}, `${w.name}: ${schluecke(w.einsatz)} auf ${teamTeile(w.team)[0]}`)))));
+        el("ul", { class: "wettliste" }, ...wetten.map(w => el("li", {}, `${w.name}: ${schluecke(w.einsatz)} auf ${teamTeile(w.team)[0]}${w.fach !== 1 ? `, zählt ${quote(w.fach)}` : ""}`)))));
     }
     $("w-spiele").replaceChildren(...kaesten);
     $("w-setzen").hidden = !offene || !konten.length;
@@ -1173,7 +1225,7 @@ function wettenStarten() {
     if (document.visibilityState !== "visible") return;
     if (zustand() !== bild) return malen();
     for (const anzeige of document.querySelectorAll("#w-konten [data-bis]")) anzeige.textContent = uhr({ ab: Number(anzeige.dataset.ab), bis: Number(anzeige.dataset.bis) }, Date.now());
-    for (const anzeige of document.querySelectorAll("#c-konten [data-ab]")) anzeige.textContent = wartet(Number(anzeige.dataset.ab));
+    for (const anzeige of document.querySelectorAll("#c-konten [data-ab], #n-konten [data-ab]")) anzeige.textContent = wartet(Number(anzeige.dataset.ab));
   }, 1000);
 
   // Der Kessel dreht für eine Wette erst, wenn er im Bild ist, auch wenn die Zahl längst feststeht (kesselSchritt in logik.js)
