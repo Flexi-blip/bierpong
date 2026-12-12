@@ -338,7 +338,7 @@ addEventListener("resize", alleEinpassen);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 // ---------- Leiste: auf jeder Seite dieselbe ----------
-$("scan").onclick = () => scannerOeffnen();
+$("scan").onclick = $("k-scan").onclick = () => scannerOeffnen(); // unter der Karte derselbe Scanner wie in der Leiste
 {
   const reiter = ["teams", "turnier", "wetten"].includes(seite) ? "?p=" + seite : (seite === "spielleiter" && leiter) || seite === "david" ? null : "./";
   document.querySelector(`.leiste a[href="${reiter}"]`)?.setAttribute("aria-current", "page");

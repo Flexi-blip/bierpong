@@ -97,7 +97,7 @@ Beim ersten Aufruf speichert das Handy die ganze Seite. Danach läuft das Spiel 
 
 ## Scannen und Überspringen
 
-Der Scan-Knopf in der Leiste öffnet die Kamera in der Seite. Gelesen werden nur die Kategorie des Bechers und die Lobby, geöffnet wird immer die eigene Seite. Eine Karte gibt es nur über einen Sticker: Die Becher auf der Startseite zeigen den Aufbau, der Ball dort ist Spielzeug, und im Scanner lässt sich keine Sorte von Hand wählen. „Überspringen“ zieht eine andere Karte derselben Kategorie und kostet 3 Schlücke, je nach Härtegrad 2 oder 6.
+Der Scan-Knopf in der Leiste öffnet die Kamera in der Seite, „Becher scannen“ unter jeder Karte auch. Gelesen werden nur die Kategorie des Bechers und die Lobby, geöffnet wird immer die eigene Seite. Eine Karte gibt es nur über einen Sticker: Die Becher auf der Startseite zeigen den Aufbau, der Ball dort ist Spielzeug, und im Scanner lässt sich keine Sorte von Hand wählen. „Überspringen“ zieht eine andere Karte derselben Kategorie und kostet 3 Schlücke, je nach Härtegrad 2 oder 6.
 
 ## Spielleiter und Mitglieder
 
