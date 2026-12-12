@@ -77,6 +77,7 @@
   .feld span { font-size: 11mm; line-height: 1.1; }
   .feld b { font: 800 3.9mm/1.1 var(--rund); font-stretch: 75%; white-space: nowrap; }
   .feld small { font: 600 2.7mm/1.15 system-ui, sans-serif; }
+  .feld .seite { font: 800 3.6mm/1.1 var(--rund); font-stretch: 100%; } /* die Tischseite: groß genug, um Becher nach dem Spiel wieder zu sortieren */
 
   @media print {
     body { background: none; }
@@ -93,6 +94,7 @@
   <h1>Sticker drucken</h1>
   <ol>
     <li>Alle Sticker gehören zu einer Lobby. Wer einen scannt, spielt dort mit. Wer den Spielleiter-Sticker scannt, leitet sie.</li>
+    <li>Becher mit „Seite A“ stehen auf der einen Tischseite, „Seite B“ auf der anderen. Im Turnierplan steht, welches Team wo spielt.</li>
     <li>Das Format steht auf der Packung der Etiketten.</li>
     <li>Erst mit Hilfslinien auf normalem Papier drucken und gegen einen Etikettenbogen halten. Sitzt es schief, mit „Verschieben“ ausgleichen.</li>
     <li>Im Druckdialog: Größe 100 %, Ränder „Keine“, Kopf- und Fußzeilen aus.</li>
@@ -146,16 +148,17 @@
     try { localStorage.setItem("bierpong-lobby", JSON.stringify(lobby)); localStorage.setItem("bierpong-leiter", JSON.stringify(lobby)); } catch {} // wer sie aufmacht, leitet sie
   }
   $("lobby").value = lobby;
-  const adresse = art => BASIS + ({ david: "?p=david&", leiter: "?p=spielleiter&", start: "?" }[art] ?? `?k=${art}&`) + "l=" + lobby;
+  // Becher-Sticker tragen auch die Tischseite: Daran erkennt die Karte, welches Team getroffen wurde.
+  const adresse = (art, seite) => BASIS + ({ david: "?p=david&", leiter: "?p=spielleiter&", start: "?" }[art] ?? `?k=${art}&s=${seite}&`) + "l=" + lobby;
 
-  function etikett(art) {
+  function etikett([art, seite]) {
     const sorte = KATEGORIEN[art];
-    const [klasse, bild, symbol, titel, unter] = sorte ? [art, art, sorte.symbol, sorte.name, ""]
+    const [klasse, bild, symbol, titel, unter] = sorte ? [art, art, sorte.symbol, sorte.name, "Seite " + seite.toUpperCase()]
       : art === "david" ? ["x", "david", "🎁", "Für David", "Scannen und auspacken"]
       : art === "leiter" ? ["x", "leiter", "🎩", "Spielleiter", "Nur für den Gastgeber"]
       : ["x", "start", "🏓", "Mitspielen", "Lobby " + lobby];
-    const qr = qrBild(adresse(bild), qrcode).replace("<svg ", `<svg role="img" aria-label="QR-Code ${titel}" `);
-    return `<div class="etikett ${klasse}">${qr}<div class="feld"><span>${symbol}</span><b>${titel}</b>${unter && `<small>${unter}</small>`}</div></div>`;
+    const qr = qrBild(adresse(bild, seite), qrcode).replace("<svg ", `<svg role="img" aria-label="QR-Code ${titel}${sorte ? " " + unter : ""}" `);
+    return `<div class="etikett ${klasse}">${qr}<div class="feld"><span>${symbol}</span><b>${titel}</b>${unter && `<small${sorte ? ' class="seite"' : ""}>${unter}</small>`}</div></div>`;
   }
 
   function aufbauen() {
@@ -164,10 +167,11 @@
     merke({ format: $("format").value, dx, dy, linien: $("linien").checked });
 
     const sorten = Object.keys(KATEGORIEN);
-    const becher = sorten.flatMap(k => Array(2 * (AUFBAU.join("").split(k).length - 1)).fill(k)); // beide Tischseiten
-    const liste = [...becher, "david", "start", "leiter"];
-    const ersatz = (proBlatt - liste.length % proBlatt) % proBlatt; // der Rest des letzten Bogens wird Ersatz
-    for (let i = 0; i < ersatz; i++) liste.push(sorten[i % sorten.length]);
+    const dreieck = sorten.flatMap(k => Array(AUFBAU.join("").split(k).length - 1).fill(k)); // die zehn Becher einer Tischseite
+    const becher = ["a", "b"].flatMap(seite => dreieck.map(k => [k, seite]));
+    const liste = [...becher, ["david"], ["start"], ["leiter"]];
+    const ersatz = (proBlatt - liste.length % proBlatt) % proBlatt; // der Rest des letzten Bogens wird Ersatz, abwechselnd ein Satz für A und einer für B
+    for (let i = 0; i < ersatz; i++) liste.push([sorten[i % sorten.length], "ab"[Math.floor(i / sorten.length) % 2]]);
 
     const stil = document.documentElement.style;
     for (const [name, wert] of Object.entries({ spalten: format.spalten, b: format.b + "mm", h: format.h + "mm", oben: format.oben + "mm", links: format.links + "mm", dx: dx + "mm", dy: dy + "mm", qr: Math.min(format.h - 2, 34) + "mm" })) stil.setProperty("--" + name, wert);
@@ -177,7 +181,7 @@
       $("boegen").insertAdjacentHTML("beforeend", `<section class="blatt"><div class="raster">${liste.slice(i, i + proBlatt).map(etikett).join("")}</div></section>`);
     }
     const blaetter = liste.length / proBlatt;
-    $("inhalt").textContent = `${blaetter === 1 ? "Ein Blatt" : blaetter + " Blätter"}: ${becher.length} Becher-Sticker, Geschenkkarte, Mitspielen, Spielleiter${ersatz ? ` und ${ersatz} als Ersatz` : ""}.`;
+    $("inhalt").textContent = `${blaetter === 1 ? "Ein Blatt" : blaetter + " Blätter"}: ${becher.length} Becher-Sticker (je ${dreieck.length} für Seite A und B), Geschenkkarte, Mitspielen, Spielleiter${ersatz ? ` und ${ersatz} als Ersatz` : ""}.`;
   }
 
   for (const id of ["format", "dx", "dy", "linien"]) $(id).addEventListener("change", aufbauen);

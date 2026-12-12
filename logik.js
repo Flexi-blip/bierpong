@@ -466,4 +466,31 @@ function abprall(b, wo, zufall = Math.random) {
   return { ...b, z: 0, vx: b.vx * 0.72, vy: b.vy * 0.72, vz: -b.vz * 0.58 };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+// ---------- Wer hat geworfen? ----------
+// Der Becher-Sticker sagt, auf welcher Tischseite der Becher stand. Wie alles aus einem Code ist das fremde Eingabe: nur a oder b zählt.
+const gueltigeSeite = s => (s === "a" || s === "b" ? s : "");
+function seiteAusCode(text) { try { return gueltigeSeite(new URL(text).searchParams.get("s")); } catch { return ""; } }
+// Das laufende Spiel: das erste im Plan (Runde für Runde, von oben nach unten), in dem beide Teams feststehen und noch niemand gewonnen hat.
+// Sein erstes Team steht auf Seite A, das zweite auf Seite B.
+function laufendesSpiel(t) {
+  try {
+    for (let r = 0; r < rundenAnzahl(t); r++) for (let m = 0; m < t.runde1.length >> r; m++) {
+      const [a, b] = paarung(t, r, m);
+      if (a !== null && b !== null && !sieger(t, r, m)) return { r, m, teams: [a, b] };
+    }
+  } catch {} // kein oder ein kaputter Plan
+  return null;
+}
+// Ein Name aus dem Team, das geworfen hat, also aus dem anderen als dem getroffenen. Wer genau geworfen hat, weiß niemand: der Zufall wählt.
+// Von Hand eingetragene Teams haben keine Mitglieder im Namen, dann gibt es keinen.
+// shortcut: ein Spielername mit „, “ oder „ & “ darin wird hier zerteilt; dann müsste der Plan die Mitglieder als Liste führen.
+function werferName(spiel, seite, zufall = Math.random) {
+  const i = { a: 0, b: 1 }[gueltigeSeite(seite)];
+  if (i === undefined || !Array.isArray(spiel?.teams)) return "";
+  const namen = teamTeile(String(spiel.teams[1 - i]))[1].split(/, | & /).filter(Boolean);
+  return namen.length ? namen[Math.min(namen.length - 1, Math.floor(zufall() * namen.length))] : "";
+}
+// Auf der Karte steht dann der Name statt „der Werfer“.
+const mitWerfer = (text, name) => (name ? text.replace(/\b[Dd]e[rnm] Werfer\b/g, () => name) : text);
+
+if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, gueltigeSeite, seiteAusCode, laufendesSpiel, werferName, mitWerfer, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };

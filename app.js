@@ -16,7 +16,7 @@ try { localStorage.removeItem("bierpong-admin"); } catch {}
 // ---------- Lobby: Jede Runde spielt in ihrer eigenen, mit eigenen Kanälen. Der Code bleibt auf dem Handy, bis man sie verlässt. ----------
 const frage = new URLSearchParams(location.search);
 // Was zu einer Lobby gehört und beim Wechsel nicht mitkommen darf
-const LOBBY_DATEN = ["bierpong-runde", "bierpong-wetten", "bierpong-wetten-neu", "bierpong-treffer", "bierpong-kessel", "bierpong-teams", "bierpong-turnier", "bierpong-turnier-stand", "bierpong-turnier-neu"];
+const LOBBY_DATEN = ["bierpong-runde", "bierpong-wetten", "bierpong-wetten-neu", "bierpong-treffer", "bierpong-kessel", "bierpong-teams", "bierpong-turnier", "bierpong-turnier-stand", "bierpong-turnier-neu", "bierpong-spiel"];
 let lobby = gueltigeLobby(lies("bierpong-lobby"));
 function lobbySetzen(code) {
   if (code === lobby) return;
@@ -204,7 +204,8 @@ async function scannerOeffnen(nurLobby = false) {
         const dabei = l && lobbyAnnehmen(l), chef = dabei && !!leiterAusCode(text);
         if (dabei) lobbySetzen(l); // Sticker und Einladungen tragen die Lobby: Wer scannt, spielt mit
         if (chef) merke("bierpong-leiter", l); // der Spielleiter-Sticker
-        if (k) { gescanntMerken(); location.href = "?k=" + k; } // immer die eigene Seite, egal was im Code steht
+        const s = seiteAusCode(text);
+        if (k) { gescanntMerken(); location.href = "?k=" + k + (s && "&s=" + s); } // immer die eigene Seite, egal was im Code steht
         else if (chef) location.href = "?p=spielleiter";
         else location.reload(); // nur beigetreten: dieselbe Seite, jetzt in der Lobby
         return;
@@ -236,13 +237,16 @@ function wettenLeeren(zeit) {
   return true;
 }
 // Ruft aufnehmen(nachrichten) mit allem auf, was auf dem Kanal liegt und neu dazukommt. Gibt die Funktion zum Nachlesen zurück.
+// Alles, was auf dem Tisch-Kanal liegt, einmal lesen. Ohne Netz: null, es bleibt beim bekannten Stand.
+async function tischLesen() {
+  try {
+    const antwort = await fetch(kanal("tisch") + "/json?poll=1&since=all", { cache: "no-store", signal: AbortSignal.timeout?.(6000) });
+    if (antwort.ok) return (await antwort.text()).split("\n").map(zeile => { try { return JSON.parse(zeile); } catch { return null; } }).filter(Boolean);
+  } catch {}
+  return null;
+}
 function tischHoeren(aufnehmen) {
-  const lesen = async () => {
-    try {
-      const antwort = await fetch(kanal("tisch") + "/json?poll=1&since=all", { cache: "no-store", signal: AbortSignal.timeout?.(6000) });
-      if (antwort.ok) aufnehmen((await antwort.text()).split("\n").map(zeile => { try { return JSON.parse(zeile); } catch { return null; } }).filter(Boolean));
-    } catch {} // kein Netz: es bleibt beim bekannten Stand
-  };
+  const lesen = async () => { const nachrichten = await tischLesen(); if (nachrichten) aufnehmen(nachrichten); };
   // Eine stehende Verbindung statt ständigem Nachfragen: Neues kommt so in unter einer Sekunde an.
   let quelle, puffer = [], uhr;
   const verbinden = () => {
@@ -526,8 +530,12 @@ function karteStarten(k) {
   $("k-symbol").textContent = $("k-symbol2").textContent = sorte.symbol;
   $("k-sorte").textContent = sorte.name;
   const preis = () => kartenText("{3}", runde.stufe); // Überspringen kostet Schlücke, je nach Härtegrad
+  // Der Sticker kennt die Tischseite des Bechers, der Turnierplan das laufende Spiel: So wird aus „der Werfer“ ein Name aus dem anderen Team.
+  // Bleibt für die ganze Seite derselbe, auch nach „Überspringen“: Es war ein Wurf.
+  const seite = gueltigeSeite(frage.get("s"));
+  let spiel = lies("bierpong-spiel"), werfer = werferName(spiel, seite);
   const malen = () => {
-    zeigeKarte(aktuell[0], kartenText(aktuell[1], runde.stufe));
+    zeigeKarte(aktuell[0], mitWerfer(kartenText(aktuell[1], runde.stufe), werfer));
     $("k-stufe").textContent = runde.stufe === "normal" ? "" : STUFEN[runde.stufe].name;
     $("k-neu").replaceChildren("Überspringen ", el("small", {}, `kostet ${preis()}`));
   };
@@ -566,6 +574,16 @@ function karteStarten(k) {
   zeige("karte"); // erst zeigen, dann einpassen: versteckt lässt sich nichts messen
   neueKarte();
   trefferMelden();
+  // Der Plan kann seit dem letzten Scan weitergegangen sein: einmal nachlesen und den Namen berichtigen
+  if (lobby && seite) tischLesen().then(nachrichten => {
+    if (!nachrichten) return;
+    const neu = laufendesSpiel(turnierStand(nachrichten, Date.now())?.t);
+    merke("bierpong-spiel", neu);
+    if (JSON.stringify(neu?.teams) === JSON.stringify(spiel?.teams)) return;
+    spiel = neu;
+    werfer = werferName(spiel, seite);
+    malen();
+  });
 }
 
 // ---------- Turnierplan ----------
@@ -597,6 +615,7 @@ function turnierStarten() {
     if (!Number.isInteger(runden) || runden < 1) throw new Error("Speicherstand ungültig");
     const nummer = new Map(t.runde1.flat().filter(name => name !== null).map((name, i) => [name, i]));
     const vorderster = new Map(); // das Feld jedes Teams in seiner bisher höchsten Runde
+    const dran = laufendesSpiel(t); // sein oberes Team steht auf Tischseite A, das untere auf B
     const baum = [];
     for (let r = 0; r < runden; r++) {
       const kopf = el("h2", {}, rundenName(r, runden));
@@ -609,7 +628,8 @@ function turnierStarten() {
           const platz = `${r}-${m}-${i}`, gewonnen = name !== null && name === gewinner;
           // Geloste Teams heißen „Name (wer drin ist)“: der Name groß, die Mitglieder klein darunter
           const [titel, mitglieder] = name === null ? ["noch offen", ""] : teamTeile(name);
-          const inhalt = [titel, ...(mitglieder ? [" ", el("span", {}, mitglieder)] : [])], klasse = "team" + (name === null ? " offen" : "");
+          const laeuft = dran && dran.r === r && dran.m === m;
+          const inhalt = [...(laeuft ? [el("b", { class: "seite", "aria-hidden": "true" }, "AB"[i]), " "] : []), titel, ...(mitglieder ? [" ", el("span", {}, mitglieder)] : [])], klasse = "team" + (name === null ? " offen" : "");
           let zelle;
           if (leiter) { // nur der Spielleiter tippt Sieger an, alle anderen sehen den Plan
             zelle = el("button", { type: "button", class: klasse, "data-platz": platz, "aria-pressed": gewonnen }, ...inhalt);
@@ -625,7 +645,7 @@ function turnierStarten() {
         };
         const [oben, unten] = zufluss(t, r, m);
         const ast = el("div", { class: "ast" + (oben ? " von-oben" : "") + (unten ? " von-unten" : "") },
-          el("div", { class: "spiel", role: "group", "aria-label": `${rundenName(r, runden)}: ${a ?? "noch offen"} gegen ${b ?? "noch offen"}${gewinner ? ", gewonnen hat " + gewinner : ""}` }, feld(a, 0), feld(b, 1)));
+          el("div", { class: "spiel", role: "group", "aria-label": `${rundenName(r, runden)}: ${a ?? "noch offen"} gegen ${b ?? "noch offen"}${gewinner ? ", gewonnen hat " + gewinner : ""}${dran && dran.r === r && dran.m === m ? ", läuft jetzt, das erste Team auf Seite A, das zweite auf Seite B" : ""}` }, feld(a, 0), feld(b, 1)));
         ast.style.gridColumn = r + 1;
         ast.style.gridRow = `${m * 2 ** r + 2} / span ${2 ** r}`; // Zeile 1 gehört den Überschriften
         baum.push(ast);
@@ -647,6 +667,7 @@ function turnierStarten() {
     const gesamt = sieger(t, rundenAnzahl(t) - 1, 0);
     $("t-sieger").hidden = !gesamt;
     $("t-tipp").hidden = !!gesamt;
+    $("t-seiten").hidden = !laufendesSpiel(t);
     $("t-sieger").textContent = gesamt ? `🏆 Turniersieger: ${gesamt}` : "";
     if (bereit && gesamt && gesamt !== gefeiert) { ballregen(); brummen([40, 60, 40]); }
     gefeiert = gesamt;

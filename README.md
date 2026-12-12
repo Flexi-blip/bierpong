@@ -24,6 +24,8 @@ Alle Karten stehen in `karten.js`, unter `KATEGORIEN`. Jede Karte ist eine Zeile
 
 Schlücke stehen als Zahl in geschweiften Klammern: Aus `{2}` wird auf der Karte „2 Schlücke“, aus `{1}` „einen Schluck“. Der Härtegrad rechnet diese Zahlen um.
 
+Steht in einer Karte „der Werfer“ (auch „den“ oder „dem Werfer“), setzt die Seite dafür einen Namen ein, wenn sie das Werfer-Team kennt (siehe „Wer hat geworfen“). Solche Karten kommen deshalb ohne „er“ und „sein“ für den Werfer aus.
+
 Nach einer Änderung prüft `node test.js`, ob alles noch stimmt.
 
 ## Lobby
@@ -122,11 +124,19 @@ Anmeldungen, Auslosungen und der Turnierplan liegen wie die Runde beim Nachricht
 - Der Dienst nimmt nur die Bierpong-Kanäle an. Zieht er um, ändert sich nur die Adresse in `kanal()` in `app.js`; die Sticker bleiben gültig.
 - Ohne Netz zeigt die Seite den zuletzt bekannten Stand. Eintragen und Auslosen brauchen Netz. Ein Turnier mit von Hand eingetragenen Teams geht auch ohne, es steht dann nur auf diesem Handy.
 
+## Wer hat geworfen
+
+Jeder Becher-Sticker trägt eine Tischseite (`s=a` oder `s=b` im Code, „Seite A“ oder „Seite B“ auf dem Sticker). Becher A stehen auf der einen Tischseite, Becher B auf der anderen. Im Turnierplan zeigt das laufende Spiel ein A und ein B: Das obere Team spielt auf Seite A, das untere auf Seite B. Laufend ist das erste Spiel im Plan, in dem beide Teams feststehen und noch niemand gewonnen hat.
+
+Wird ein Becher von Seite A gescannt, wurde das Team auf Seite A getroffen. Auf der Karte steht dann statt „der Werfer“ ein zufälliger Name aus dem anderen Team. Wer wirklich geworfen hat, weiß die Seite nicht. Der Name bleibt bis zum nächsten Scan, auch nach „Überspringen“.
+
+Es bleibt bei „der Werfer“, wenn es keinen Turnierplan oder kein laufendes Spiel gibt, wenn das Team von Hand eingetragen wurde (ohne Mitglieder), wenn ein Becher nur angetippt wurde oder der Sticker keine Tischseite hat. Stehen die Teams auf der falschen Seite, steht der Name aus dem falschen Team da.
+
 ## Sticker drucken
 
 `druck.html` ist auf selbstklebende A4-Etikettenbögen ausgelegt, voreingestellt auf 70 × 38,1 mm mit 21 Etiketten pro Blatt. Andere Formate mit 70 mm Breite stehen in der Auswahl; ein neues Format ist eine Zeile in `FORMATE` in `druck.html`.
 
-Blatt 1 enthält 20 Becher-Sticker für beide Tischseiten und die Geschenkkarte für David, Blatt 2 den Mitspielen-Sticker für den Tisch, den Spielleiter-Sticker für den Gastgeber und Ersatz-Sticker.
+Blatt 1 enthält 20 Becher-Sticker, je zehn für Seite A und Seite B, und die Geschenkkarte für David, Blatt 2 den Mitspielen-Sticker für den Tisch, den Spielleiter-Sticker für den Gastgeber und Ersatz-Sticker.
 
 Alle Sticker eines Drucks gehören zu einer Lobby. Die Druckseite nimmt die Lobby dieses Browsers und legt eine an, wenn es noch keine gibt. Spielleiter wird dann, wer den Spielleiter-Sticker scannt. Im Feld „Lobby-Code“ lässt sich für eine andere drucken. Sticker ohne Lobby aus einem älteren Druck ziehen weiter Karten, bringen aber niemanden in eine Lobby.
 

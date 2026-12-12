@@ -529,4 +529,52 @@ assert.equal(sieger({ ...t, tipps: { ...t.tipps, "1-0": "Z" } }, 1, 0), null, "U
   for (const icon of manifest.icons) assert.ok(liste.includes(icon.src), `Icon ${icon.src} fehlt offline`);
 }
 
+// --- Wer hat geworfen? Tischseite aus dem Sticker, laufendes Spiel aus dem Plan, Name auf der Karte
+{
+  const { gueltigeSeite, seiteAusCode, laufendesSpiel, werferName, mitWerfer, teamName } = require("./logik.js");
+  assert.equal(seiteAusCode("https://davidpong.de/?k=t&s=a&l=K7M2QP"), "a");
+  assert.equal(seiteAusCode("https://davidpong.de/?k=t&s=b"), "b");
+  for (const kein of ["https://davidpong.de/?k=t&l=K7M2QP", "https://davidpong.de/?k=t&s=c", "https://davidpong.de/?k=t&s=A", "https://davidpong.de/?k=t&s=ab", "kein Link", ""]) assert.equal(seiteAusCode(kein), "", "Keine Tischseite: " + kein);
+  assert.deepEqual(["a", "b", "A", "", null, undefined, 0, "constructor"].map(gueltigeSeite), ["a", "b", "", "", "", "", "", ""]);
+
+  const vier = ["Alpha (Anna & Ben)", "Beta (Cem & Dana)", "Gamma (Emi, Finn & Gus)", "Delta"];
+  let plan = neuesTurnier(vier);
+  const erstes = laufendesSpiel(plan);
+  assert.deepEqual([erstes.r, erstes.m, erstes.teams], [0, 0, plan.runde1[0]], "Das erste offene Spiel läuft");
+  plan = setzeSieger(plan, 0, 0, plan.runde1[0][0]);
+  assert.deepEqual([laufendesSpiel(plan).r, laufendesSpiel(plan).m], [0, 1], "Nach dem ersten Sieger läuft das zweite Spiel");
+  plan = setzeSieger(plan, 0, 1, plan.runde1[1][1]);
+  assert.deepEqual(laufendesSpiel(plan), { r: 1, m: 0, teams: [plan.runde1[0][0], plan.runde1[1][1]] }, "Dann das Finale, das obere Team zuerst");
+  plan = setzeSieger(plan, 1, 0, plan.runde1[0][0]);
+  assert.equal(laufendesSpiel(plan), null, "Nach dem Finale läuft nichts mehr");
+  // Freilos: kein Spiel. Bei drei Teams läuft zuerst das eine echte Spiel der ersten Runde.
+  const drei = neuesTurnier(vier.slice(0, 3)), mitFreilos = laufendesSpiel(drei);
+  assert.ok(mitFreilos.r === 0 && mitFreilos.teams.every(name => name !== null), "Ein Freilos gilt als laufendes Spiel");
+  for (const kaputt of [null, undefined, {}, { runde1: "kaputt" }, { runde1: [] }, "x", 5]) assert.equal(laufendesSpiel(kaputt), null);
+
+  const spiel = { r: 0, m: 0, teams: ["Alpha (Anna & Ben)", "Gamma (Emi, Finn & Gus)"] };
+  // Seite A wurde getroffen: geworfen hat das zweite Team, und umgekehrt
+  assert.deepEqual([0, 0.34, 0.67, 0.999, 1].map(z => werferName(spiel, "a", () => z)), ["Emi", "Finn", "Gus", "Gus", "Gus"]);
+  assert.deepEqual([0, 0.5].map(z => werferName(spiel, "b", () => z)), ["Anna", "Ben"]);
+  assert.equal(werferName({ teams: ["Solo (Ina)", "Delta"] }, "b", () => 0), "Ina");
+  assert.equal(werferName({ teams: ["Solo (Ina)", "Delta"] }, "a", () => 0), "", "Team ohne Mitglieder im Namen");
+  for (const [s, seite] of [[spiel, ""], [spiel, "c"], [spiel, undefined], [null, "a"], [{}, "a"], [{ teams: "x" }, "a"]]) assert.equal(werferName(s, seite, () => 0), "");
+  assert.equal(werferName({ teams: [teamName("Rerack", ["Cem", "Dana"]), "x"] }, "b", () => 0.5), "Dana", "Passt zu teamName");
+
+  assert.equal(mitWerfer("Der Werfer trinkt. Dann trinkt der Werfer noch mal, gegen den Werfer, mit dem Werfer.", "Emi"), "Emi trinkt. Dann trinkt Emi noch mal, gegen Emi, mit Emi.");
+  assert.equal(mitWerfer("Der Werfer trinkt.", ""), "Der Werfer trinkt.");
+  assert.equal(mitWerfer("Der Werfer trinkt.", "$& $1"), "$& $1 trinkt.", "Der Name ist Text, kein Ersetzungsmuster");
+  // Jede Karte, die den Werfer nennt, kommt mit Namen ohne das Wort aus und ohne „er“ oder „sein“, das auf ihn zeigt
+  let mitWerferKarten = 0;
+  for (const sorte of Object.values(KATEGORIEN)) for (const [titel, text] of sorte.karten) {
+    if (!/Werfer/.test(text)) continue;
+    mitWerferKarten++;
+    const fertig = mitWerfer(kartenText(text, "normal"), "Maximilian-Alexander");
+    assert.ok(!/Werfer/.test(fertig) && fertig.includes("Maximilian-Alexander"), `„${titel}“ nennt den Werfer in einer Form, die nicht ersetzt wird`);
+    assert.ok(!/\b(trinkt er|er trinkt|seinen? nächste|seinem Wurf|sein nächster)\b/.test(text), `„${titel}“ spricht vom Werfer als „er“`);
+    assert.ok(fertig.length <= 215, `„${titel}“ wird mit langem Namen zu lang (${fertig.length} Zeichen)`);
+  }
+  assert.equal(mitWerferKarten, 16);
+}
+
 console.log("Alles in Ordnung.");
