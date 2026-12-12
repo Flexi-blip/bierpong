@@ -166,8 +166,7 @@ const gescanntMerken = () => { try { sessionStorage.setItem("bierpong-scan", "1"
 function trefferMelden() {
   let gescannt = false;
   try { gescannt = sessionStorage.getItem("bierpong-scan") === "1"; sessionStorage.removeItem("bierpong-scan"); } catch {}
-  // Es zählt: von außen geöffnet (Kamera-App) oder aus dem Scanner der Seite. Es zählt nicht: neu geladen, Zurück-Taste,
-  // und Becher, die auf der Startseite angetippt oder mit dem Ball getroffen wurden.
+  // Es zählt: von außen geöffnet (Kamera-App) oder aus dem Scanner der Seite. Es zählt nicht: neu geladen, Zurück-Taste.
   const frisch = (performance.getEntriesByType?.("navigation")[0]?.type ?? "navigate") === "navigate";
   if (frisch && (gescannt || !document.referrer.startsWith(new URL("./", location.href).href))) tischSenden({ art: "treffer", z: Date.now() }).catch(() => {}); // ohne Netz gibt es die Karte trotzdem
 }
@@ -178,11 +177,6 @@ async function scannerOeffnen(nurLobby = false) {
   let strom = null;
   $("sc-titel").textContent = nurLobby ? "Lobby-Code scannen" : "Becher scannen";
   status.textContent = nurLobby ? "Lobby-Code in den Rahmen halten." : "Becher-Code in den Rahmen halten.";
-  $("sc-hilfe").hidden = $("sc-becher").hidden = nurLobby;
-  // Geht der Scan nicht (nasser Sticker, keine Kamera), zieht ein Tipp auf die Becherfarbe dieselbe Karte.
-  $("sc-becher").replaceChildren(...Object.entries(KATEGORIEN).map(([k, sorte]) =>
-    el("a", { class: "becher " + k, href: "?k=" + k, "aria-label": sorte.name + ": Karte ziehen" }, el("span", { "aria-hidden": "true" }, sorte.symbol))));
-  $("sc-becher").onclick = e => e.target.closest("a") && gescanntMerken(); // von Hand angetippt, weil der Code nicht lesbar war: zählt wie gescannt
   dialog.showModal();
   dialog.addEventListener("close", () => {
     strom?.getTracks().forEach(spur => spur.stop()); // Kamera wieder freigeben
@@ -214,7 +208,7 @@ async function scannerOeffnen(nurLobby = false) {
       await new Promise(weiter => setTimeout(weiter, 120));
     }
   } catch {
-    status.textContent = nurLobby ? "Die Kamera geht nicht. Erlaub den Zugriff oder tipp den Code ein." : "Die Kamera geht nicht. Erlaub den Zugriff oder tipp unten die Becherfarbe an.";
+    status.textContent = nurLobby ? "Die Kamera geht nicht. Erlaub den Zugriff oder tipp den Code ein." : "Die Kamera geht nicht. Erlaub den Zugriff oder scann den Becher mit der Kamera-App.";
   }
 }
 
@@ -365,18 +359,14 @@ function startStarten() {
   const proSeite = k => AUFBAU.join("").split(k).length - 1;
   let aufbau = gueltigerAufbau(lies("bierpong-aufbau"), AUFBAU) ?? AUFBAU; // zuletzt gemischt, sonst wie in karten.js
   $("rack").append(...aufbau.map(reihe => el("div", { class: "reihe" }, ...[...reihe].map(k =>
-    el("a", { class: "becher " + k, href: "?k=" + k, "data-k": k, "aria-label": KATEGORIEN[k].name + ": Karte ziehen" },
+    el("span", { class: "becher " + k, role: "img", "aria-label": KATEGORIEN[k].name },
       el("span", { "aria-hidden": "true" }, KATEGORIEN[k].symbol))))));
+  $("r-seiten").textContent = `${SEITEN.a}-Becher auf die eine Tischseite, ${SEITEN.b}-Becher auf die andere, Sticker zum Gegner.`;
   $("legende").append(...Object.entries(KATEGORIEN).map(([k, sorte]) =>
     el("li", { class: k }, el("i", { class: "becher" }), el("span", {}, el("strong", {}, `${sorte.symbol} ${sorte.name}`), `${proSeite(k)} Becher pro Seite. ${sorte.kurz}.`))));
 
-  // Der zuletzt gewählte Becher heißt für den Seitenübergang „karte“: Er wächst zur Karte, und die Karte fliegt in ihn zurück.
+  // Die Becher zeigen nur, wie aufgebaut wird. Eine Karte gibt es allein über einen Sticker.
   const becherListe = [...document.querySelectorAll("#rack .becher")];
-  const merkeBecher = i => {
-    becherListe.forEach((b, j) => b.style.viewTransitionName = j === i ? "karte" : "");
-    try { sessionStorage.setItem("bierpong-becher", i); } catch {}
-  };
-  becherListe.forEach((b, i) => b.addEventListener("click", () => merkeBecher(i)));
   // Mischen würfelt neu, welche Sorte wo steht, und merkt es sich auf dem Handy. Der Königsbecher bleibt an seinem Platz.
   $("e-auf").onclick = einladen;
   $("mischen").onclick = () => {
@@ -386,23 +376,13 @@ function startStarten() {
     [...aufbau.join("")].forEach((k, i) => {
       const b = becherListe[i];
       b.className = "becher " + k;
-      b.href = "?k=" + k;
-      b.dataset.k = k;
-      b.setAttribute("aria-label", KATEGORIEN[k].name + ": Karte ziehen");
+      b.setAttribute("aria-label", KATEGORIEN[k].name);
       b.firstChild.textContent = KATEGORIEN[k].symbol;
-      b.style.viewTransitionName = "";
       void b.offsetWidth; // damit die Becher auch beim nächsten Tipp wieder hüpfen
       b.classList.add("gemischt");
     });
     brummen(25);
   };
-  const herkunft = new URLSearchParams((window.navigation?.activation?.from?.url ?? document.referrer).split("?")[1] ?? "").get("k");
-  if (herkunft) {
-    let i = -1;
-    try { i = Number(sessionStorage.getItem("bierpong-becher") ?? -1); } catch {}
-    if (becherListe[i]?.dataset.k !== herkunft) i = becherListe.findIndex(b => b.dataset.k === herkunft);
-    if (i >= 0) becherListe[i].style.viewTransitionName = "karte";
-  }
 
   // --- Der Ball zum Schnippen
   const feld = $("feld"), ball = $("ball"), schatten = $("schatten");
@@ -461,8 +441,7 @@ function startStarten() {
     c.el.classList.add("getroffen");
     pock(.55, .3);
     brummen(25);
-    merkeBecher(c.index);
-    setTimeout(() => location.href = c.el.href, 560);
+    setTimeout(() => { c.el.classList.remove("getroffen"); if (!flug && !spur) zurueck(); }, 700);
   }
 
   const punkt = e => { const f = feld.getBoundingClientRect(); return { x: e.clientX - f.left, y: e.clientY - f.top, t: e.timeStamp }; };
@@ -473,6 +452,7 @@ function startStarten() {
     try { ton ??= new (window.AudioContext ?? window.webkitAudioContext)(); ton.resume(); } catch {}
     feld.classList.add("gespielt");
     ball.style.transition = schatten.style.transition = "";
+    ball.style.opacity = ""; // falls er noch im Becher steckt
     spur = [punkt(e)];
   });
   ball.addEventListener("pointermove", e => {
@@ -592,6 +572,8 @@ function rundenName(r, runden) { return ["Finale", "Halbfinale", "Viertelfinale"
 function neuerPlan(teams) { return { ...neuesTurnier(mischen(teams)), id: Date.now().toString(36) }; }
 function turnierStarten() {
   const KEY = "bierpong-turnier", STEMPEL = "bierpong-turnier-stand";
+  const marke = s => el("b", { class: "seite", "aria-hidden": "true" }, SEITEN[s][0]);
+  $("t-seiten").replaceChildren(marke("a"), ` ${SEITEN.a}, `, marke("b"), ` ${SEITEN.b}: die Tischseite, wie auf den Stickern.`);
   let t = lies(KEY), gefeiert = null, bereit = false;
   // Der Plan gilt für alle Handys: Jede Änderung geht als ganzer Plan auf den Kanal, und überall zählt der neueste.
   // Der Stempel (Zeit des Dienstes, Zähler dieses Handys) sagt, wie neu der Plan hier ist.
@@ -629,7 +611,7 @@ function turnierStarten() {
           // Geloste Teams heißen „Name (wer drin ist)“: der Name groß, die Mitglieder klein darunter
           const [titel, mitglieder] = name === null ? ["noch offen", ""] : teamTeile(name);
           const laeuft = dran && dran.r === r && dran.m === m;
-          const inhalt = [...(laeuft ? [el("b", { class: "seite", "aria-hidden": "true" }, "AB"[i]), " "] : []), titel, ...(mitglieder ? [" ", el("span", {}, mitglieder)] : [])], klasse = "team" + (name === null ? " offen" : "");
+          const inhalt = [...(laeuft ? [el("b", { class: "seite", "aria-hidden": "true" }, SEITEN["ab"[i]][0]), " "] : []), titel, ...(mitglieder ? [" ", el("span", {}, mitglieder)] : [])], klasse = "team" + (name === null ? " offen" : "");
           let zelle;
           if (leiter) { // nur der Spielleiter tippt Sieger an, alle anderen sehen den Plan
             zelle = el("button", { type: "button", class: klasse, "data-platz": platz, "aria-pressed": gewonnen }, ...inhalt);
@@ -645,7 +627,7 @@ function turnierStarten() {
         };
         const [oben, unten] = zufluss(t, r, m);
         const ast = el("div", { class: "ast" + (oben ? " von-oben" : "") + (unten ? " von-unten" : "") },
-          el("div", { class: "spiel", role: "group", "aria-label": `${rundenName(r, runden)}: ${a ?? "noch offen"} gegen ${b ?? "noch offen"}${gewinner ? ", gewonnen hat " + gewinner : ""}${dran && dran.r === r && dran.m === m ? ", läuft jetzt, das erste Team auf Seite A, das zweite auf Seite B" : ""}` }, feld(a, 0), feld(b, 1)));
+          el("div", { class: "spiel", role: "group", "aria-label": `${rundenName(r, runden)}: ${a ?? "noch offen"} gegen ${b ?? "noch offen"}${gewinner ? ", gewonnen hat " + gewinner : ""}${dran && dran.r === r && dran.m === m ? `, läuft jetzt, das erste Team auf der Seite ${SEITEN.a}, das zweite auf der Seite ${SEITEN.b}` : ""}` }, feld(a, 0), feld(b, 1)));
         ast.style.gridColumn = r + 1;
         ast.style.gridRow = `${m * 2 ** r + 2} / span ${2 ** r}`; // Zeile 1 gehört den Überschriften
         baum.push(ast);

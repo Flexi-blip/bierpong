@@ -1,6 +1,6 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
-const { KATEGORIEN, AUFBAU, TEAMNAMEN } = require("./karten.js");
+const { KATEGORIEN, AUFBAU, TEAMNAMEN, SEITEN } = require("./karten.js");
 const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
@@ -126,6 +126,10 @@ for (const stufe of Object.keys(STUFEN))
   assert.ok(TEAMNAMEN.length >= SPIELER_MAX / 2, "Zu wenige Teamnamen für 40 Spieler in 2er-Teams");
   for (const name of TEAMNAMEN) assert.equal(gueltigerName(name, TEAMNAME_LAENGE), name, `Teamname „${name}“ ist zu lang oder hat Leerraum am Rand`);
   assert.equal(new Set(TEAMNAMEN.map(name => name.toLowerCase())).size, TEAMNAMEN.length, "Doppelter Teamname");
+  // Die Tischseiten: zwei Namen, im Turnierplan am ersten Buchstaben zu unterscheiden, und kein Teamname, der wie eine Seite klingt
+  assert.deepEqual(Object.keys(SEITEN), ["a", "b"]);
+  assert.ok(SEITEN.a && SEITEN.b && SEITEN.a[0] !== SEITEN.b[0], "Die Tischseiten brauchen verschiedene Anfangsbuchstaben");
+  for (const name of TEAMNAMEN) assert.ok(!Object.values(SEITEN).some(s => name.toLowerCase().includes(s.toLowerCase())), `Teamname „${name}“ klingt wie eine Tischseite`);
   assert.equal(teamName("Zielwasser", ["Anna"]), "Zielwasser (Anna)");
   assert.equal(teamName("Zielwasser", ["Anna", "Ben"]), "Zielwasser (Anna & Ben)");
   assert.equal(teamName("Zielwasser", ["Anna", "Ben", "Cem"]), "Zielwasser (Anna, Ben & Cem)");

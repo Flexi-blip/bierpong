@@ -94,11 +94,15 @@ const AUFBAU = ["stst", "ckc", "st", "s"];
 // Namen für geloste Teams. Jedes Team bekommt beim Auslosen zufällig einen davon, dahinter steht, wer drin ist.
 // Ändern, löschen oder ergänzen wie bei den Karten: höchstens 20 Zeichen, keiner doppelt, mindestens 20 Stück.
 const TEAMNAMEN = [
-  "Hopfenhelden", "Die Becherflüsterer", "Team Tresen", "Die Randtreffer", "Schaumkronen", "Die Abpraller", "Zielwasser",
+  "Thekenhelden", "Die Becherflüsterer", "Team Tresen", "Die Randtreffer", "Schaumkronen", "Die Abpraller", "Zielwasser",
   "Die Nachschenker", "Letzter Becher", "Bechergold", "Die Aufsetzer", "Dritte Halbzeit", "Pfandsammler", "Die Tischkante",
   "Halbvoll", "Halbleer", "Die Ellbogenregel", "Rerack", "Die Zapfhähne", "Kronkorken", "Schluckspechte", "Die Volltreffer",
-  "Blindwurf", "Hopfen und Malz", "Wurfarm", "Kaltgetränk", "Die Standfesten", "Bierdeckel", "Die Daneben", "Pongstars",
+  "Blindwurf", "Zapfenstreich", "Wurfarm", "Kaltgetränk", "Die Standfesten", "Bierdeckel", "Die Daneben", "Pongstars",
   "Flaschenpost", "Trinkpause",
 ];
 
-if (typeof module !== "undefined") module.exports = { KATEGORIEN, AUFBAU, TEAMNAMEN };
+// Die zwei Tischseiten. Der Name steht auf den Becher-Stickern, sein erster Buchstabe im Turnierplan.
+// Im Code der Sticker bleibt es bei s=a und s=b, gedruckte Sticker zeigen aber den alten Namen.
+const SEITEN = { a: "Hopfen", b: "Malz" };
+
+if (typeof module !== "undefined") module.exports = { KATEGORIEN, AUFBAU, TEAMNAMEN, SEITEN };

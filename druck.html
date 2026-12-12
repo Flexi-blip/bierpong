@@ -94,7 +94,7 @@
   <h1>Sticker drucken</h1>
   <ol>
     <li>Alle Sticker gehören zu einer Lobby. Wer einen scannt, spielt dort mit. Wer den Spielleiter-Sticker scannt, leitet sie.</li>
-    <li>Becher mit „Seite A“ stehen auf der einen Tischseite, „Seite B“ auf der anderen. Im Turnierplan steht, welches Team wo spielt.</li>
+    <li>Auf jedem Becher-Sticker steht seine Tischseite. Im Turnierplan steht, welches Team wo spielt.</li>
     <li>Das Format steht auf der Packung der Etiketten.</li>
     <li>Erst mit Hilfslinien auf normalem Papier drucken und gegen einen Etikettenbogen halten. Sitzt es schief, mit „Verschieben“ ausgleichen.</li>
     <li>Im Druckdialog: Größe 100 %, Ränder „Keine“, Kopf- und Fußzeilen aus.</li>
@@ -153,7 +153,7 @@
 
   function etikett([art, seite]) {
     const sorte = KATEGORIEN[art];
-    const [klasse, bild, symbol, titel, unter] = sorte ? [art, art, sorte.symbol, sorte.name, "Seite " + seite.toUpperCase()]
+    const [klasse, bild, symbol, titel, unter] = sorte ? [art, art, sorte.symbol, sorte.name, SEITEN[seite]]
       : art === "david" ? ["x", "david", "🎁", "Für David", "Scannen und auspacken"]
       : art === "leiter" ? ["x", "leiter", "🎩", "Spielleiter", "Nur für den Gastgeber"]
       : ["x", "start", "🏓", "Mitspielen", "Lobby " + lobby];
@@ -181,7 +181,7 @@
       $("boegen").insertAdjacentHTML("beforeend", `<section class="blatt"><div class="raster">${liste.slice(i, i + proBlatt).map(etikett).join("")}</div></section>`);
     }
     const blaetter = liste.length / proBlatt;
-    $("inhalt").textContent = `${blaetter === 1 ? "Ein Blatt" : blaetter + " Blätter"}: ${becher.length} Becher-Sticker (je ${dreieck.length} für Seite A und B), Geschenkkarte, Mitspielen, Spielleiter${ersatz ? ` und ${ersatz} als Ersatz` : ""}.`;
+    $("inhalt").textContent = `${blaetter === 1 ? "Ein Blatt" : blaetter + " Blätter"}: ${becher.length} Becher-Sticker (je ${dreieck.length} für ${SEITEN.a} und ${SEITEN.b}), Geschenkkarte, Mitspielen, Spielleiter${ersatz ? ` und ${ersatz} als Ersatz` : ""}.`;
   }
 
   for (const id of ["format", "dx", "dy", "linien"]) $(id).addEventListener("change", aufbauen);

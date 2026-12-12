@@ -51,7 +51,7 @@ Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht we
 
 **Treffer-Wette.** Fällt in den nächsten Minuten ein Becher? Ein Tipp setzt die Wette, danach tippt niemand mehr etwas an:
 
-- Als Treffer zählt jeder gescannte Becher. Die Kartenseite meldet ihn von selbst, wenn sie über einen Sticker, den Scanner der Seite oder dort über die Becherfarbe geöffnet wird. Nicht als Treffer zählen Neuladen, die Zurück-Taste und Becher, die auf der Startseite angetippt oder mit dem Ball getroffen werden.
+- Als Treffer zählt jeder gescannte Becher. Die Kartenseite meldet ihn von selbst, wenn sie über einen Sticker oder den Scanner der Seite geöffnet wird. Nicht als Treffer zählen Neuladen und die Zurück-Taste.
 - Wird im Zeitfenster ein Becher gescannt, gewinnt „Ein Becher fällt“ sofort. Läuft die Zeit ohne Scan ab, gewinnt „Kein Becher fällt“.
 - Die Wette zählt erst 20 Sekunden nach dem Setzen. Sonst würde jeder auf den Treffer setzen, den er gerade gesehen hat und der gleich gescannt wird.
 - Punkte und Schlücke stehen in `WETT_ZEITEN` in `logik.js`: je kürzer die Zeit, desto mehr bringt „fällt“, je länger, desto mehr bringt „fällt nicht“. Nach 3 Gewinnen in Folge zählt der nächste doppelt, nach 6 dreifach. Die Schlücke richten sich nach dem Härtegrad der Runde.
@@ -84,11 +84,11 @@ Grenzen:
 
 ## Offline und Aktualisierungen
 
-Beim ersten Aufruf speichert das Handy die ganze Seite. Danach läuft das Spiel auch ohne Empfang, und über „Zum Home-Bildschirm“ lässt es sich wie eine App ablegen. Kommt jemand von außen auf die Seite (Sticker, Lesezeichen, Neuladen), holt das Handy mit Empfang jede Datei frisch, Änderungen sind dann sofort zu sehen. Seitenwechsel innerhalb der Seite (Leiste, Scanner, Becher antippen) kommen ohne Warten aus dem Speicher und zeigen den frischen Stand ab dem nächsten Wechsel. Antwortet das Netz nicht innerhalb von anderthalb Sekunden, springt der gespeicherte Stand ein. Neue Dateien müssen in die Liste in `sw.js` eingetragen werden, sonst fehlen sie offline. `node test.js` meldet das.
+Beim ersten Aufruf speichert das Handy die ganze Seite. Danach läuft das Spiel auch ohne Empfang, und über „Zum Home-Bildschirm“ lässt es sich wie eine App ablegen. Kommt jemand von außen auf die Seite (Sticker, Lesezeichen, Neuladen), holt das Handy mit Empfang jede Datei frisch, Änderungen sind dann sofort zu sehen. Seitenwechsel innerhalb der Seite (Leiste, Scanner) kommen ohne Warten aus dem Speicher und zeigen den frischen Stand ab dem nächsten Wechsel. Antwortet das Netz nicht innerhalb von anderthalb Sekunden, springt der gespeicherte Stand ein. Neue Dateien müssen in die Liste in `sw.js` eingetragen werden, sonst fehlen sie offline. `node test.js` meldet das.
 
 ## Scannen und Überspringen
 
-Der Scan-Knopf in der Leiste öffnet die Kamera in der Seite. Gelesen werden nur die Kategorie des Bechers und die Lobby, geöffnet wird immer die eigene Seite. Ist ein Sticker nicht lesbar, zieht ein Tipp auf die Becherfarbe dieselbe Karte. „Überspringen“ zieht eine andere Karte derselben Kategorie und kostet 3 Schlücke, je nach Härtegrad 2 oder 6.
+Der Scan-Knopf in der Leiste öffnet die Kamera in der Seite. Gelesen werden nur die Kategorie des Bechers und die Lobby, geöffnet wird immer die eigene Seite. Eine Karte gibt es nur über einen Sticker: Die Becher auf der Startseite zeigen den Aufbau, der Ball dort ist Spielzeug, und im Scanner lässt sich keine Sorte von Hand wählen. „Überspringen“ zieht eine andere Karte derselben Kategorie und kostet 3 Schlücke, je nach Härtegrad 2 oder 6.
 
 ## Spielleiter und Mitglieder
 
@@ -126,17 +126,17 @@ Anmeldungen, Auslosungen und der Turnierplan liegen wie die Runde beim Nachricht
 
 ## Wer hat geworfen
 
-Jeder Becher-Sticker trägt eine Tischseite (`s=a` oder `s=b` im Code, „Seite A“ oder „Seite B“ auf dem Sticker). Becher A stehen auf der einen Tischseite, Becher B auf der anderen. Im Turnierplan zeigt das laufende Spiel ein A und ein B: Das obere Team spielt auf Seite A, das untere auf Seite B. Laufend ist das erste Spiel im Plan, in dem beide Teams feststehen und noch niemand gewonnen hat.
+Jeder Becher-Sticker trägt eine Tischseite (`s=a` oder `s=b` im Code, „Hopfen“ oder „Malz“ auf dem Sticker). Hopfen-Becher stehen auf der einen Tischseite, Malz-Becher auf der anderen. Im Turnierplan zeigt das laufende Spiel ein H und ein M: Das obere Team spielt auf Hopfen, das untere auf Malz. Die Namen stehen in `SEITEN` in `karten.js`; der Code der Sticker ändert sich nicht, wenn sie anders heißen. Laufend ist das erste Spiel im Plan, in dem beide Teams feststehen und noch niemand gewonnen hat.
 
-Wird ein Becher von Seite A gescannt, wurde das Team auf Seite A getroffen. Auf der Karte steht dann statt „der Werfer“ ein zufälliger Name aus dem anderen Team. Wer wirklich geworfen hat, weiß die Seite nicht. Der Name bleibt bis zum nächsten Scan, auch nach „Überspringen“.
+Wird ein Hopfen-Becher gescannt, wurde das Team auf Hopfen getroffen. Auf der Karte steht dann statt „der Werfer“ ein zufälliger Name aus dem anderen Team. Wer wirklich geworfen hat, weiß die Seite nicht. Der Name bleibt bis zum nächsten Scan, auch nach „Überspringen“.
 
-Es bleibt bei „der Werfer“, wenn es keinen Turnierplan oder kein laufendes Spiel gibt, wenn das Team von Hand eingetragen wurde (ohne Mitglieder), wenn ein Becher nur angetippt wurde oder der Sticker keine Tischseite hat. Stehen die Teams auf der falschen Seite, steht der Name aus dem falschen Team da.
+Es bleibt bei „der Werfer“, wenn es keinen Turnierplan oder kein laufendes Spiel gibt, wenn das Team von Hand eingetragen wurde (ohne Mitglieder) oder wenn der Sticker keine Tischseite hat. Stehen die Teams auf der falschen Seite, steht der Name aus dem falschen Team da.
 
 ## Sticker drucken
 
 `druck.html` ist auf selbstklebende A4-Etikettenbögen ausgelegt, voreingestellt auf 70 × 38,1 mm mit 21 Etiketten pro Blatt. Andere Formate mit 70 mm Breite stehen in der Auswahl; ein neues Format ist eine Zeile in `FORMATE` in `druck.html`.
 
-Blatt 1 enthält 20 Becher-Sticker, je zehn für Seite A und Seite B, und die Geschenkkarte für David, Blatt 2 den Mitspielen-Sticker für den Tisch, den Spielleiter-Sticker für den Gastgeber und Ersatz-Sticker.
+Blatt 1 enthält 20 Becher-Sticker, je zehn für Hopfen und Malz, und die Geschenkkarte für David, Blatt 2 den Mitspielen-Sticker für den Tisch, den Spielleiter-Sticker für den Gastgeber und Ersatz-Sticker.
 
 Alle Sticker eines Drucks gehören zu einer Lobby. Die Druckseite nimmt die Lobby dieses Browsers und legt eine an, wenn es noch keine gibt. Spielleiter wird dann, wer den Spielleiter-Sticker scannt. Im Feld „Lobby-Code“ lässt sich für eine andere drucken. Sticker ohne Lobby aus einem älteren Druck ziehen weiter Karten, bringen aber niemanden in eine Lobby.
 
