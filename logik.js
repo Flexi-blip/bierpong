@@ -199,10 +199,10 @@ function tischEreignis(nachricht, jetzt) {
       return name && w && typeof w === "object" && [w.plan, w.spiel, w.team].every(x => typeof x === "string") && PLAN_KENNUNG.test(w.plan) && SPIEL_PLATZ.test(w.spiel) && w.team.length >= 1 && w.team.length <= 80
         && Number.isInteger(w.einsatz) && w.einsatz >= 1 && w.einsatz <= EINSATZ_MAX ? { ...kopf, name, wette: { plan: w.plan, spiel: w.spiel, team: w.team, einsatz: w.einsatz } } : null;
     }
-    // „stand“: Ein Handy meldet, was ein Name in einem Abschnitt verteilt und trinkt (p = Beginn des Abschnitts in ms)
+    // „stand“: Ein Handy meldet, was ein Name in einem Abschnitt verteilt und trinkt (p = Beginn des Abschnitts in ms) und worauf er gerade setzt
     if (inhalt.art === "stand") {
       const name = gueltigerName(inhalt.name), posten = gueltigePosten(inhalt.posten);
-      return name && posten && Number.isInteger(inhalt.p) && inhalt.p >= 0 ? { ...kopf, name, p: inhalt.p, posten } : null;
+      return name && posten && Number.isInteger(inhalt.p) && inhalt.p >= 0 ? { ...kopf, name, p: inhalt.p, posten, laeuft: gueltigesLaufend(inhalt.laeuft) } : null;
     }
   } catch {} // kein JSON
   return null;
@@ -295,7 +295,7 @@ function gueltigeKonten(wert, jetzt) {
       // Gebuchte Siegerwetten: „Plan|Spiel“ → [Abschnitt, verteilen, trinken]. So lässt sich die Buchung zurücknehmen, wenn der Spielleiter den Sieger korrigiert.
       sieger: Object.fromEntries(Object.entries(ding(k.sieger) ? k.sieger : {}).filter(([platz, x]) => /^[a-z0-9]{1,12}\|\d-\d{1,2}$/.test(platz) && Array.isArray(x) && x.length === 3 && x.every(zahl => Number.isInteger(zahl) && zahl >= 0)).slice(-60).map(([platz, x]) => [platz, [...x]])),
       // Was dieses Handy pro Abschnitt zuletzt an alle gemeldet hat
-      gemeldet: Object.fromEntries(neuesteAbschnitte(Object.entries(ding(k.gemeldet) ? k.gemeldet : {}).filter(([, text]) => typeof text === "string" && text.length <= 400))) };
+      gemeldet: Object.fromEntries(neuesteAbschnitte(Object.entries(ding(k.gemeldet) ? k.gemeldet : {}).filter(([, text]) => typeof text === "string" && text.length <= 600))) };
   });
   return konten.filter((k, i) => k.name && konten.findIndex(anderes => anderes.name.toLowerCase() === k.name.toLowerCase()) === i).slice(0, WETTER_MAX);
 }
@@ -572,31 +572,32 @@ function sorteStand(wetten, treffer) {
   }) };
 }
 
-// ---------- Abrechnung ----------
+// ---------- Runde ----------
 // Statt Punkten zählt, was jemand verteilen darf und was er trinken muss. Beides steht einzeln da und wird nicht verrechnet (Felix am 12.12.2026).
-// Abgerechnet wird nach jedem dritten gescannten Becher, am Ende eines Spiels und wenn der Spielleiter es antippt. Dazwischen liegt ein Abschnitt,
-// er heißt nach der Zeit seines Beginns in ms (0 vor der ersten Abrechnung). Die Abrechnung steht da, bis der nächste Becher getroffen wird.
-// shortcut: Gezählt wird ab der letzten Abrechnung, sonst ab der ältesten Nachricht. Nach zwölf Stunden ohne Abrechnung verschiebt sich der Takt einmal;
-// dann müsste der Dienst die Becher durchzählen.
-const ABRECHNUNG_BECHER = 3, ABRECHNUNG_NAH = 120000;
+// Die Liste läuft die ganze Runde durch und steht auf jedem Handy. Wann getrunken wird, macht der Tisch unter sich aus: Eine Abrechnung
+// alle drei Becher gab es kurz, sie hat das Spiel nur umständlicher gemacht (Felix am 12.12.2026).
+// Auf 0 geht die Liste, wenn ein Spiel im Turnierplan seinen Sieger bekommt oder der Spielleiter abrechnet. Dazwischen liegt ein Abschnitt,
+// er heißt nach der Zeit seines Beginns in ms (0 vor dem ersten Rundenende). Der Endstand steht da, bis der nächste Becher getroffen wird.
+// shortcut: Die Rundenenden kommen aus den Nachrichten des Kanals. Sind nach zwölf Stunden alle weg, heißt der Abschnitt wieder 0;
+// dann müsste sich das Konto seinen letzten Abschnitt merken.
+const ABRECHNUNG_NAH = 120000;
 const BUCH_ARTEN = { treffer: "Treffer", naechster: "Nächster", sorte: "Sorte", sieger: "Sieger", roulette: "Roulette", automat: "Automat", karten: "17 und 4" };
-const BUCH_ABSCHNITTE = 6; // so viele Abschnitte merkt sich ein Konto, ältere sind längst abgerechnet
-// schnitte = die Abrechnungen bisher, [{ zeit, grund: "becher" | "ende" | "neu", mit }]. mit: gehört zur Abrechnung davor, weil kein Becher dazwischen lag
-// und keine zwei Minuten (letzter Becher eines Spiels, kurz darauf trägt der Spielleiter den Sieger ein).
-// offen = der laufende Abschnitt, faellig = die Abschnitte der Abrechnung, die gerade dasteht (leer, wenn keine), fehlen = Becher bis zur nächsten.
+const BUCH_ABSCHNITTE = 6; // so viele Abschnitte merkt sich ein Konto, ältere sind längst vom Tisch
+// schnitte = die Rundenenden bisher, [{ zeit, grund: "ende" | "neu", mit }]. mit: gehört zum Rundenende davor, weil kein Becher dazwischen lag
+// und keine zwei Minuten (der Spielleiter trägt den Sieger ein und korrigiert ihn gleich, oder er rechnet direkt danach ab).
+// offen = der laufende Abschnitt, faellig = die Abschnitte des Endstands, der gerade dasteht (leer, wenn keiner).
 function abrechnungsLage(nachrichten, jetzt) {
   const ereignisse = nachrichten.map(n => tischEreignis(n, jetzt)).filter(e => e && (e.art === "treffer" || e.art === "wetten-neu" || (e.art === "turnier" && e.t?.id))).sort((a, b) => a.zeit - b.zeit || a.z - b.z);
   const schnitte = [], plaene = new Map();
-  let becher = 0, letzterBecher = 0;
+  let letzterBecher = 0;
   const schnitt = (zeit, mehr) => {
     const davor = schnitte.at(-1);
-    becher = 0;
-    if (davor?.zeit === zeit) return void Object.assign(davor, mehr); // dieselbe Sekunde: eine Abrechnung
-    schnitte.push({ zeit, mit: !!davor && mehr.grund !== "becher" && letzterBecher <= davor.zeit && zeit - davor.zeit <= ABRECHNUNG_NAH, ...mehr });
+    if (davor?.zeit === zeit) return void Object.assign(davor, mehr); // dieselbe Sekunde: ein Rundenende
+    schnitte.push({ zeit, mit: !!davor && letzterBecher <= davor.zeit && zeit - davor.zeit <= ABRECHNUNG_NAH, ...mehr });
   };
   for (const e of ereignisse) {
     const zeit = e.zeit * 1000;
-    if (e.art === "treffer") { letzterBecher = zeit; if (++becher === ABRECHNUNG_BECHER) schnitt(zeit, { grund: "becher" }); }
+    if (e.art === "treffer") letzterBecher = zeit;
     else if (e.art === "wetten-neu") schnitt(zeit, { grund: "neu" });
     else {
       // Spielende: Im Plan steht ein Sieger, der vorher nicht dastand
@@ -610,10 +611,10 @@ function abrechnungsLage(nachrichten, jetzt) {
   }
   const letzter = schnitte.at(-1) ?? null, faellig = [];
   if (letzter && letzterBecher <= letzter.zeit) for (let i = schnitte.length - 1; i >= 0; i--) { faellig.push(schnitte[i - 1]?.zeit ?? 0); if (!schnitte[i].mit) break; }
-  return { schnitte, letzter, offen: letzter?.zeit ?? 0, faellig, fehlen: ABRECHNUNG_BECHER - becher };
+  return { schnitte, letzter, offen: letzter?.zeit ?? 0, faellig };
 }
-// In welchen Abschnitt gehört ein Ergebnis, das sich zur Zeit „zeit“ entschieden hat? Was die Abrechnung noch entschieden hat (der dritte Becher selbst,
-// der Sieger) oder was ein Handy erst jetzt erfährt, steht mit in der Abrechnung, solange sie dasteht. Sonst zählt es für die nächste: So geht nichts verloren.
+// In welchen Abschnitt gehört ein Ergebnis, das sich zur Zeit „zeit“ entschieden hat? Was vor dem Rundenende entschieden war (auch der Sieger selbst)
+// und ein Handy erst jetzt erfährt, steht mit im Endstand, solange er dasteht. Sonst zählt es für die nächste Runde: So geht nichts verloren.
 const buchAbschnitt = (lage, zeit) => (lage.faellig.length && zeit <= lage.letzter.zeit ? lage.faellig[0] : lage.offen);
 // Das Buch eines Kontos: Abschnitt → Spielart → [verteilen, trinken]. Wie alles aus dem Speicher und vom Kanal wird es geprüft.
 const schluckPaar = x => Array.isArray(x) && x.length === 2 && x.every(zahl => Number.isInteger(zahl) && zahl >= 0 && zahl <= 9999);
@@ -652,7 +653,27 @@ function tafelStand(meldungen, eigene, abschnitte) {
   for (const k of eigene) for (const p of abschnitte) dazu(k.name, k.buch[p]);
   return [...zeilen.values()].filter(z => z.verteilen || z.trinken).sort((x, y) => y.verteilen - x.verteilen || x.trinken - y.trinken || x.name.localeCompare(y.name, "de"));
 }
+// Worauf ein Name gerade setzt, damit es jedes Handy sieht (Felix am 12.12.2026): [art, wahl, ab]. ab = ab wann die Wette zählt, in ms.
+// t = Treffer-Wette, wahl „j2“ (ein Becher in 2 Minuten) oder „n5“ (keiner in 5). r = Roulette, wahl ist das Feld. s = Sorte.
+// n = Nächster Treffer, wahl „Plan|Spiel|0 oder 1“ für das Team.
+const LAEUFT_MAX = 6;
+function gueltigesLaufend(wert) {
+  if (!Array.isArray(wert)) return [];
+  return wert.filter(x => Array.isArray(x) && typeof x[1] === "string" && Number.isFinite(x[2]) && x[2] > 0 && (
+    x[0] === "t" ? /^[jn]\d{1,2}$/.test(x[1]) && Object.hasOwn(WETT_ZEITEN, x[1].slice(1))
+    : x[0] === "r" ? Object.hasOwn(FELDER, x[1])
+    : x[0] === "s" ? !!gueltigeSorte(x[1])
+    : x[0] === "n" && /^[a-z0-9]{1,12}\|\d-\d{1,2}\|[01]$/.test(x[1]))).slice(0, LAEUFT_MAX).map(x => [x[0], x[1], x[2]]);
+}
+// Läuft die Wette eines anderen Handys noch? Nicht mehr, sobald ein Becher sie entschieden hat oder ihre Zeit um ist: Dann steht das Ergebnis in den Zahlen.
+// tisch = { becher: Zeiten aller Scans in ms, seiten: Scans mit Tischseite aus spielstand(), spiel: „Plan|Spiel“ des laufenden Spiels oder null }
+function laufendOffen([art, wahl, ab], tisch, jetzt) {
+  if (art === "t") { const bis = ab + wahl.slice(1) * 60000; return jetzt <= bis && !tisch.becher.some(z => z >= ab && z <= bis); }
+  if (art !== "n") return !tisch.becher.some(z => z >= ab);
+  const [plan, platz] = wahl.split("|");
+  return tisch.spiel === plan + "|" + platz && !tisch.seiten.some(x => x.plan === plan && x.spiel === platz && x.zeit >= ab);
+}
 // „Treffer +3 −1, Automat −1“: woraus die Zahlen einer Zeile entstanden sind
 const postenText = posten => Object.entries(BUCH_ARTEN).filter(([art]) => posten[art]?.some(Boolean)).map(([art, name]) => name + (posten[art][0] ? " +" + posten[art][0] : "") + (posten[art][1] ? " −" + posten[art][1] : "")).join(", ");
 
-if (typeof module !== "undefined") module.exports = { ABRECHNUNG_BECHER, BUCH_ARTEN, abrechnungsLage, buchAbschnitt, gueltigePosten, gueltigesBuch, gebucht, tafelStand, postenText, schluckZahl, sorteStand, sortenTreffer, SORTE, gueltigeSorte, zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, gueltigeSeite, seiteAusCode, laufendesSpiel, werferName, mitWerfer, spielstand, naechsterStand, NAECHSTER, siegQuote, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+if (typeof module !== "undefined") module.exports = { BUCH_ARTEN, gueltigesLaufend, laufendOffen, abrechnungsLage, buchAbschnitt, gueltigePosten, gueltigesBuch, gebucht, tafelStand, postenText, schluckZahl, sorteStand, sortenTreffer, SORTE, gueltigeSorte, zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, gueltigeSeite, seiteAusCode, laufendesSpiel, werferName, mitWerfer, spielstand, naechsterStand, NAECHSTER, siegQuote, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };

@@ -528,9 +528,13 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .runde li { display: flex; align-items: center; gap: .75rem; padding: .6rem 0; border-top: 1px solid rgb(255 255 255 / .35); font: 700 1.125rem/1.2 var(--kopf); }
 .runde li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .runde small { display: block; margin-top: .2rem; font: 400 .875rem/1.3 system-ui, sans-serif; }
+.runde small:empty { display: none; } /* wer nur gesetzt hat, hat noch keine Posten */
 .runde li > div { display: flex; gap: .75rem; }
 .runde b { font: 800 1.75rem/1 var(--kopf); font-variant-numeric: tabular-nums; }
 .runde b.plus { color: var(--ball); }
+/* Worauf jemand gerade setzt: umrandet wie die Namen oben, damit es nicht wie ein Ergebnis aussieht */
+.runde .setzt { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .35rem; margin-top: .45rem; font: 400 .875rem/1.3 system-ui, sans-serif; }
+.runde .setzt i { padding: .2rem .6rem; border-radius: 1rem; box-shadow: inset 0 0 0 2px var(--weiss); font: 700 .875rem/1.3 var(--kopf); }
 /* Die Abrechnung in Worten: verteilen in Orange, trinken in Weiß, wie Gewonnen und Verloren bei den Wetten */
 .runde.ende li > div { flex-direction: column; align-items: stretch; gap: .35rem; }
 .runde.ende b { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; padding: .35rem .7rem; border-radius: .6rem; background: var(--weiss); color: var(--tinte); font-size: 1rem; }

@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU, TEAMNAMEN, SEITEN } = require("./karten.js");
-const { abrechnungsLage, buchAbschnitt, gueltigesBuch, gebucht, tafelStand, postenText, schluckZahl, sorteStand, sortenTreffer, SORTE, gueltigeSorte, zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, spielstand, naechsterStand, NAECHSTER, siegQuote } = require("./logik.js");
+const { gueltigesLaufend, laufendOffen, abrechnungsLage, buchAbschnitt, gueltigesBuch, gebucht, tafelStand, postenText, schluckZahl, sorteStand, sortenTreffer, SORTE, gueltigeSorte, zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, spielstand, naechsterStand, NAECHSTER, siegQuote } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -439,36 +439,34 @@ for (const stufe of Object.keys(STUFEN))
   assert.equal(wettStand([...spaet, wette("Dana", "0-0", "D", 1, 80)], jetzt).wetten.find(w => w.name === "Dana").fach, 2, "Ein Treffer in derselben Sekunde zählt schon mit");
   assert.equal(wettStand([...spaet, wette("Eve", "0-0", "B", 2, 75)], jetzt).wetten.find(w => w.name === "Eve").fach, 1, "Ein Team, das in dem Spiel nicht steht, hat keine Quote");
 
-  // --- Abrechnung: nach jedem dritten Becher, am Spielende und wenn der Spielleiter es antippt. Sie steht da, bis der nächste Becher getroffen wird.
+  // --- Runde: Sie endet, wenn ein Spiel seinen Sieger bekommt oder der Spielleiter abrechnet. Der Endstand steht da, bis der nächste Becher getroffen wird.
   {
     const fall = alter => n({ art: "treffer", z: 1 }, alter), ab = alter => (sek - alter) * 1000, lage = nachrichten => abrechnungsLage(nachrichten, jetzt);
-    assert.deepEqual(lage([]), { schnitte: [], letzter: null, offen: 0, faellig: [], fehlen: 3 });
-    assert.deepEqual(lage([fall(90), fall(80)]), { schnitte: [], letzter: null, offen: 0, faellig: [], fehlen: 1 });
-    const dritter = { zeit: ab(70), mit: false, grund: "becher" }, drei = lage([fall(70), fall(90), fall(80)]);
-    assert.deepEqual(drei, { schnitte: [dritter], letzter: dritter, offen: ab(70), faellig: [0], fehlen: 3 }, "Der dritte Becher rechnet ab, egal in welcher Reihenfolge die Zeilen kommen");
-    const vier = lage([fall(90), fall(80), fall(70), fall(60)]);
-    assert.deepEqual([vier.offen, vier.faellig, vier.fehlen], [ab(70), [], 2], "Mit dem nächsten Becher ist die Abrechnung vom Tisch");
-    const sechs = lage([fall(90), fall(80), fall(70), fall(60), fall(50), fall(40)]);
-    assert.deepEqual([sechs.schnitte.map(s => s.zeit), sechs.offen, sechs.faellig], [[ab(70), ab(40)], ab(40), [ab(70)]], "Die zweite Abrechnung umfasst nur, was seit der ersten war");
-    // Spielende: Der Spielleiter trägt den Sieger ein. Ein Freilos ist kein Spiel, und ein Plan, der schon mit Sieger ankommt, rechnet nichts ab.
-    const sieg = (team, alter, z) => turnier(setzeSieger(bahn, 0, 0, team), alter, z), ende = lage([turnier(bahn, 100, 1), fall(90), fall(80), sieg("A", 60, 2)]);
-    assert.deepEqual([ende.schnitte, ende.faellig, ende.fehlen], [[{ zeit: ab(60), mit: false, grund: "ende", plan: "plan1", spiel: "0-0", sieger: "A", runden: 2 }], [0], 3]);
+    const neu = alter => n({ art: "wetten-neu", z: 1 }, alter);
+    assert.deepEqual(lage([]), { schnitte: [], letzter: null, offen: 0, faellig: [] });
+    assert.deepEqual(lage([fall(90), fall(80), fall(70), fall(60)]), { schnitte: [], letzter: null, offen: 0, faellig: [] }, "Becher allein beenden keine Runde, auch der dritte nicht");
+    // Spielende: Der Spielleiter trägt den Sieger ein. Ein Freilos ist kein Spiel, und ein Plan, der schon mit Sieger ankommt, beendet nichts.
+    const sieg = (team, alter, z) => turnier(setzeSieger(bahn, 0, 0, team), alter, z), schluss = { zeit: ab(60), mit: false, grund: "ende", plan: "plan1", spiel: "0-0", sieger: "A", runden: 2 };
+    const ende = lage([sieg("A", 60, 2), fall(80), turnier(bahn, 100, 1), fall(90)]);
+    assert.deepEqual(ende, { schnitte: [schluss], letzter: schluss, offen: ab(60), faellig: [0] }, "Der Sieger beendet die Runde, egal in welcher Reihenfolge die Zeilen kommen");
+    const weiter = lage([turnier(bahn, 100, 1), fall(90), fall(80), sieg("A", 60, 2), fall(50)]);
+    assert.deepEqual([weiter.offen, weiter.faellig], [ab(60), []], "Mit dem nächsten Becher ist der Endstand vom Tisch");
     assert.deepEqual(lage([sieg("A", 60, 2)]).schnitte, []);
     assert.deepEqual(lage([turnier(frei, 100, 1), turnier(setzeSieger(frei, 0, 1, "B"), 60, 2)]).schnitte.map(s => s.spiel), ["0-1"]);
-    assert.deepEqual(lage([turnier(bahn, 100, 1), sieg("A", 60, 2), turnier({ ...setzeSieger(bahn, 0, 0, "A"), runde1: bahn.runde1 }, 50, 3)]).schnitte.length, 1, "Derselbe Sieger noch einmal gesendet rechnet nicht noch einmal ab");
-    // Der dritte Becher beendet das Spiel, kurz darauf steht der Sieger da, dann korrigiert ihn der Spielleiter: Das ist eine Abrechnung.
+    assert.deepEqual(lage([turnier(bahn, 100, 1), sieg("A", 60, 2), turnier({ ...setzeSieger(bahn, 0, 0, "A"), runde1: bahn.runde1 }, 50, 3)]).schnitte.length, 1, "Derselbe Sieger noch einmal gesendet beendet nicht noch eine Runde");
+    // Der Spielleiter trägt den Sieger ein und korrigiert ihn gleich: Das ist ein Rundenende.
     const knapp = lage([turnier(bahn, 100, 1), fall(90), fall(80), fall(70), sieg("A", 60, 2), sieg("D", 55, 3)]);
-    assert.deepEqual([knapp.schnitte.map(s => [s.grund, s.mit]), knapp.offen, knapp.faellig, knapp.letzter.sieger], [[["becher", false], ["ende", true], ["ende", true]], ab(55), [ab(60), ab(70), 0], "D"]);
-    // Mehr als zwei Minuten später oder mit einem Becher dazwischen ist es eine neue Abrechnung
-    assert.deepEqual(lage([fall(400), fall(390), fall(380), n({ art: "wetten-neu", z: 1 }, 200)]).faellig, [ab(380)]);
-    assert.deepEqual(lage([fall(400), fall(390), fall(380), fall(370), n({ art: "wetten-neu", z: 1 }, 360)]).faellig, [ab(380)]);
-    assert.deepEqual(lage([fall(90), n({ art: "wetten-neu", z: 1 }, 80), fall(70), fall(60)]).fehlen, 1, "Nach jeder Abrechnung wird neu gezählt");
-    assert.deepEqual(lage([fall(90), fall(80), fall(70), n({ art: "wetten-neu", z: 1 }, 70)]).schnitte.map(s => s.grund), ["neu"], "Dieselbe Sekunde ist eine Abrechnung");
-    assert.equal(lage([fall(13 * 3600), fall(13 * 3600), fall(80)]).fehlen, 2, "Becher von vor zwölf Stunden zählen nicht mit");
+    assert.deepEqual([knapp.schnitte.map(s => [s.grund, s.mit]), knapp.offen, knapp.faellig, knapp.letzter.sieger], [[["ende", false], ["ende", true]], ab(55), [ab(60), 0], "D"]);
+    // Mehr als zwei Minuten später oder mit einem Becher dazwischen ist es ein neues
+    assert.deepEqual(lage([neu(400), neu(390)]).faellig, [ab(400), 0]);
+    assert.deepEqual(lage([neu(400), neu(200)]).faellig, [ab(400)]);
+    assert.deepEqual(lage([neu(400), fall(390), neu(380)]).faellig, [ab(400)]);
+    assert.deepEqual(lage([fall(90), neu(80), fall(70), fall(60), fall(50)]).faellig, [], "Auch nach dem Abrechnen zählt niemand Becher");
+    assert.deepEqual(lage([turnier(bahn, 100, 1), sieg("A", 70, 2), neu(70)]).schnitte.map(s => s.grund), ["ende"], "Dieselbe Sekunde ist ein Rundenende");
 
-    // In welchen Abschnitt wird gebucht? Was die Abrechnung noch entschieden hat, steht in ihr. Was danach kommt oder zu spät, zählt für die nächste.
-    assert.deepEqual([ab(80), ab(70), ab(69), Infinity].map(zeit => buchAbschnitt(drei, zeit)), [0, 0, ab(70), ab(70)]);
-    assert.deepEqual([ab(80), ab(65)].map(zeit => buchAbschnitt(vier, zeit)), [ab(70), ab(70)], "Die Abrechnung steht nicht mehr da: zählt für die nächste");
+    // In welchen Abschnitt wird gebucht? Was vor dem Rundenende entschieden war, steht im Endstand. Was danach kommt oder zu spät, zählt für die nächste Runde.
+    assert.deepEqual([ab(80), ab(60), ab(59), Infinity].map(zeit => buchAbschnitt(ende, zeit)), [0, 0, ab(60), ab(60)]);
+    assert.deepEqual([ab(80), ab(55)].map(zeit => buchAbschnitt(weiter, zeit)), [ab(60), ab(60)], "Der Endstand steht nicht mehr da: zählt für die nächste Runde");
     assert.deepEqual([ab(80), ab(58), ab(50)].map(zeit => buchAbschnitt(knapp, zeit)), [ab(60), ab(60), ab(55)]);
     assert.equal(buchAbschnitt(lage([]), ab(5)), 0);
 
@@ -487,7 +485,27 @@ for (const stufe of Object.keys(STUFEN))
 
     // Die Meldung an alle und die Tafel daraus
     const stand = (name, p, posten, alter, z = 1) => n({ art: "stand", name, p, posten, z }, alter), e = (...x) => tischEreignis(stand(...x), jetzt);
-    assert.deepEqual(e("Anna", 5000, { treffer: [3, 1], quatsch: [9, 9], automat: [0, 0] }, 20), { art: "stand", zeit: sek - 20, z: 1, name: "Anna", p: 5000, posten: { treffer: [3, 1] } });
+    assert.deepEqual(e("Anna", 5000, { treffer: [3, 1], quatsch: [9, 9], automat: [0, 0] }, 20), { art: "stand", zeit: sek - 20, z: 1, name: "Anna", p: 5000, posten: { treffer: [3, 1] }, laeuft: [] });
+    // Worauf ein Name gerade setzt, steht mit in der Meldung. Was nicht stimmt, fällt heraus.
+    const setzt = [["t", "j2", 1000], ["t", "n5", 1500], ["r", "rot", 2000], ["s", "k", 3000], ["n", "plan1|0-0|1", 4000]];
+    const kaputt = [["t", "j3", 5], ["t", "x2", 5], ["r", "lila", 5], ["s", "z", 5], ["n", "plan1|0-0|2", 5], ["n", "PLAN|0-0|1", 5], ["r", "rot", -1], ["r", "rot", "5"], ["r", "rot"], ["q", "rot", 5], "x", null];
+    assert.deepEqual(tischEreignis(n({ art: "stand", name: "Anna", p: 0, posten: {}, laeuft: [...kaputt, ...setzt.map(x => [...x, "mehr"])], z: 1 }, 20), jetzt).laeuft, setzt);
+    for (const quatsch of [null, undefined, "x", 5, {}]) assert.deepEqual(gueltigesLaufend(quatsch), []);
+    assert.equal(gueltigesLaufend(Array(20).fill(["r", "rot", 5])).length, 6);
+    // Läuft die Wette noch? Bis ein Becher sie entscheidet oder ihre Zeit um ist.
+    {
+      const tisch = { becher: [50000], seiten: [{ plan: "plan1", spiel: "0-0", i: 1, zeit: 50000 }], spiel: "plan1|0-0" }, offen = (x, wann, mehr) => laufendOffen(x, { ...tisch, ...mehr }, wann);
+      assert.equal(offen(["t", "j2", 60000], 61000), true);
+      assert.equal(offen(["t", "n2", 60000], 180000), true, "Bis zur letzten Sekunde");
+      assert.equal(offen(["t", "n2", 60000], 180001), false, "Die Zeit ist um");
+      assert.equal(offen(["t", "j1", 40000], 61000), false, "Ein Becher fiel ins Fenster");
+      assert.equal(offen(["t", "j1", 60000], 61000, { becher: [50000, 130000] }), true, "Ein Becher nach dem Fenster entscheidet nichts");
+      assert.deepEqual([50000, 50001].map(ab => offen(["r", "rot", ab], 61000)), [false, true], "Roulette: Der nächste Becher entscheidet");
+      assert.deepEqual([50000, 50001].map(ab => offen(["s", "k", ab], 61000)), [false, true]);
+      assert.deepEqual([50000, 50001].map(ab => offen(["n", "plan1|0-0|0", ab], 61000)), [false, true], "Nächster Treffer: ein Becher mit Tischseite in diesem Spiel");
+      assert.equal(offen(["n", "plan1|0-0|0", 40000], 61000, { seiten: [] }), true, "Ein Becher ohne Tischseite entscheidet ihn nicht");
+      assert.deepEqual(["plan1|0-1", "plan2|0-0", null].map(spiel => offen(["n", "plan1|0-0|0", 50001], 61000, { spiel })), [false, false, false], "Das Spiel läuft nicht mehr");
+    }
     for (const kaputt of [[" ", 0, {}], ["Anna", -1, {}], ["Anna", 1.5, {}], ["Anna", "5", {}], ["Anna", 0, null], ["Anna", 0, "x"], ["Anna", 0, [1]]]) assert.equal(e(...kaputt, 20), null, `Meldung ${JSON.stringify(kaputt)}`);
     assert.deepEqual(teamsStand([dabei("Cem", 30), stand("Anna", 0, { treffer: [1, 0] }, 20)], jetzt).namen, ["Cem"]);
     const meldungen = [e("Cem", 0, { roulette: [2, 0] }, 50), e("cem", 0, { roulette: [2, 1] }, 40), e("Dana", 0, { automat: [0, 2] }, 45), e("Dana", 5000, { sorte: [1, 0] }, 30), e("Anna", 0, { treffer: [9, 9] }, 10), e("Eve", 0, {}, 10)];

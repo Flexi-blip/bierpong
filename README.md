@@ -49,7 +49,7 @@ Jede Runde spielt in ihrer eigenen Lobby. Teams, Turnierplan, Wetten und Härteg
 
 Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht werfen. Die Seite hat zwei Bereiche, darunter ein Reiter pro Spiel: „Wetten“ mit Treffer, Nächster, Sieger und Runde, „Casino“ mit Roulette, Automat und 17 und 4. Zu sehen ist immer ein Spiel. Welche Reiter zuletzt offen waren, merkt sich das Handy (`bierpong-reiter`, `bierpong-unter`), `?p=wetten#casino` öffnet direkt das Casino.
 
-**Namen.** Ein Handy reicht für mehrere Leute, bis zu acht Namen pro Handy. Sie stehen oben als Pillen, darunter, was der Name gerade verteilt und trinkt („+3 −1“). Der angetippte Name gilt in allen Reitern: Seine Knöpfe sind zu sehen, die anderen Namen stehen mit ihrer laufenden Wette oder ihrem letzten Ergebnis als Zeile darunter. Das Plus öffnet das Namensfeld und „entfernen“ für den gewählten Namen. Ein oranger Punkt am Reiter heißt: Hier läuft eine Wette des gewählten Namens. Bei „Runde“ heißt er: Die Abrechnung steht da.
+**Namen.** Ein Handy reicht für mehrere Leute, bis zu acht Namen pro Handy. Sie stehen oben als Pillen, darunter, was der Name gerade verteilt und trinkt („+3 −1“). Der angetippte Name gilt in allen Reitern: Seine Knöpfe sind zu sehen, die anderen Namen stehen mit ihrer laufenden Wette oder ihrem letzten Ergebnis als Zeile darunter. Das Plus öffnet das Namensfeld und „entfernen“ für den gewählten Namen. Ein oranger Punkt am Reiter heißt: Hier läuft eine Wette des gewählten Namens. Bei „Runde“ heißt er: Die Abrechnung der letzten Runde steht da.
 
 **Schlücke auf den Knöpfen.** Es geht ums Trinken, Punkte gibt es nicht. Auf jedem Knopf steht, wie viele Schlücke der Gewinn verteilt („verteile 3“), umgerechnet auf den Härtegrad der Runde (`schluckZahl` in `logik.js`).
 
@@ -59,7 +59,7 @@ Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht we
 - Wird im Zeitfenster ein Becher gescannt, gewinnt „Ein Becher wird getroffen“ sofort. Läuft die Zeit ohne Scan ab, gewinnt „Kein Becher wird getroffen“.
 - Die Wette zählt erst 7 Sekunden nach dem Setzen (`WETT_VORLAUF` in `logik.js`). Sonst würde jeder auf den Treffer setzen, den er gerade gesehen hat und der gleich gescannt wird.
 - Die Schlücke stehen in `WETT_ZEITEN` in `logik.js`: je kürzer die Zeit, desto mehr bringt der Treffer, je länger, desto mehr bringt „kein Becher“. Nach 3 Gewinnen in Folge zählt der nächste doppelt, nach 6 dreifach. Die Schlücke richten sich nach dem Härtegrad der Runde.
-- Wetten und Konten liegen nur auf dem Handy. Gespeichert werden die Wette und die Zeiten der Scans, das Ergebnis kommt einmal ins Buch des Namens (siehe Abrechnung). Kommt ein Scan erst an, nachdem die Wette gebucht ist, bleibt die Buchung, wie sie war.
+- Wetten und Konten liegen nur auf dem Handy. Gespeichert werden die Wette und die Zeiten der Scans, das Ergebnis kommt einmal ins Buch des Namens (siehe Runde und Abrechnung). Kommt ein Scan erst an, nachdem die Wette gebucht ist, bleibt die Buchung, wie sie war.
 
 **Roulette.** Jeder gescannte Becher dreht den Kessel. Wer einen Namen eingetragen hat, setzt mit einem Tipp auf Rot, Schwarz, ein Dutzend oder die Null. Der nächste gescannte Becher entscheidet, auch hier erst 7 Sekunden nach dem Setzen.
 
@@ -81,26 +81,27 @@ Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht we
 
 **Siegerwette.** Wer einen Namen eingetragen hat, setzt 1 bis 5 Schlücke auf ein Team in einem offenen Spiel des Turnierplans. Pro Name und Spiel zählt die erste Wette. Tippt der Spielleiter im Turnierplan den Sieger an, rechnet jedes Handy von selbst ab: Verlierer trinken ihren Einsatz, Gewinner verteilen ihn. Der Spielstand beim Setzen bestimmt die Quote (`siegQuote` in `logik.js`): Liegt das Team zwei Treffer vorn, zählt der Gewinn halb, bei zwei Treffern Rückstand doppelt, bei vier dreifach. Wer verliert, trinkt immer den ganzen Einsatz. Jeder Turnierplan trägt dafür eine zufällige Kennung, damit ein neues Turnier keine alten Wetten erbt.
 
-**Abrechnung.** Für jeden Namen zählen zwei Zahlen, die nicht verrechnet werden: was er verteilen darf und was er trinken muss. Im Reiter „Runde“ steht der laufende Stand („+3 −1“), darunter klein, woraus er entstanden ist („Treffer +3, Automat −1“). So kann jeder nachsehen, warum jemand trinken soll.
+**Runde und Abrechnung.** Für jeden Namen zählen zwei Zahlen, die nicht verrechnet werden: was er verteilen darf und was er trinken muss. Der Reiter „Runde“ zeigt das auf jedem Handy für alle Namen der Lobby („+3 −1“), darunter klein, woraus es entstanden ist („Treffer +3, Automat −1“), und worauf jemand gerade setzt („setzt auf Kein Becher in 5 Min.“). So kann jeder nachsehen, warum jemand trinken soll. Wann getrunken wird, macht der Tisch unter sich aus.
 
-- Abgerechnet wird nach jedem dritten gescannten Becher (`ABRECHNUNG_BECHER` in `logik.js`), wenn der Spielleiter im Turnierplan einen Sieger antippt, und wenn er auf seiner Seite „Jetzt abrechnen“ tippt. Dann zeigt jedes Handy die Abrechnung in Worten („verteilt 6“, „trinkt 2“).
-- Sie steht da, bis der nächste Becher getroffen wird. Danach fängt jeder bei 0 an. Was in der Zwischenzeit entschieden wird, zählt schon für die nächste.
-- Liegen zwischen zwei Abrechnungen kein Becher und höchstens zwei Minuten, stehen sie als eine da.
+- Die Liste läuft die ganze Runde durch. Eine Runde endet, wenn der Spielleiter im Turnierplan einen Sieger antippt oder auf seiner Seite „Jetzt abrechnen“ tippt. Dann zeigt jedes Handy die Abrechnung in Worten („verteilt 6“, „trinkt 2“). Ohne Turnierplan läuft die Runde, bis der Spielleiter abrechnet.
+- Die Abrechnung steht da, bis der nächste Becher getroffen wird. Danach fängt jeder bei 0 an. Was in der Zwischenzeit entschieden wird, zählt schon für die nächste Runde.
+- Liegen zwischen zwei Rundenenden kein Becher und höchstens zwei Minuten, stehen sie als eine Abrechnung da.
+- Worauf jemand setzt, schickt sein Handy mit dem Stand mit (`laeuft` in der Nachricht `stand`). Die anderen Handys zeigen es, bis ein Becher oder die Uhr die Wette entschieden hat. Siegerwetten stehen ohnehin auf dem Kanal.
 - Jedes Handy schreibt ein Ergebnis einmal ins Buch des Namens (`buch` im Konto: Abschnitt, Spielart, verteilen, trinken) und meldet den Stand seiner Namen von selbst an alle (Nachricht `stand`). Niemand tippt dafür etwas an.
-- Ein Handy, das aus war, bucht und meldet nach, sobald das Wettbüro wieder offen ist: in die Abrechnung, solange sie dasteht, sonst in die nächste.
+- Ein Handy, das aus war, bucht und meldet nach, sobald das Wettbüro wieder offen ist: in die Abrechnung, solange sie dasteht, sonst in die nächste Runde. Bis dahin sehen die anderen bei seinen Namen den alten Stand.
 - „Jetzt abrechnen“ nimmt außerdem allen die offenen Wetten und Serien, die Namen bleiben.
 - Korrigiert der Spielleiter einen Sieger, nimmt jedes Handy die Buchung der Siegerwette zurück und bucht neu.
-- Die Rechnung steht in `abrechnungsLage`, `gebucht` und `tafelStand` in `logik.js`.
+- Die Rechnung steht in `abrechnungsLage`, `gebucht`, `tafelStand` und `laufendOffen` in `logik.js`.
 
 Grenzen:
 
 - Scannt jemand ohne Empfang, kommt der Treffer nicht an und zählt für keine Wette.
 - Welches Team getroffen hat, weiß das System nur aus der Tischseite auf dem Sticker und dem Turnierplan. Stehen die Teams auf der falschen Seite, zählt der Treffer für das falsche Team. Es zählt der Moment des Scannens, nicht der des Wurfs.
 - Ein Sticker, der zweimal gescannt wird, zählt zweimal. Den Sieger eines Spiels tippt weiter der Spielleiter an, weil Karten Becher zurückstellen oder wegnehmen.
-- Jeder gescannte Becher, jede Siegerwette und jede Meldung für die Abrechnung (pro Name nur, wenn sich etwas geändert hat) ist eine Nachricht auf dem Tisch-Kanal der Lobby und zählt zu den 5000 am Tag (siehe unten). Ein Spiel hat höchstens 19 Treffer.
+- Jeder gescannte Becher, jede Siegerwette und jede Meldung für die Runde (pro Name, wenn sich an Zahlen oder laufenden Wetten etwas geändert hat) ist eine Nachricht auf dem Tisch-Kanal der Lobby und zählt zu den 5000 am Tag (siehe unten). Ein Spiel hat höchstens 19 Treffer.
 - Wer wettet, wird nur am Namen erkannt. Namen, Wetten und Schlücke sind wie die Anmeldungen für jeden lesbar, der den Lobby-Code kennt.
 - Die Zahlen der Abrechnung meldet jedes Handy selbst, niemand prüft sie. Wem jemand seine Schlücke gibt, sagt er am Tisch, die App hält das nicht fest.
-- Gezählt werden die Becher ab der letzten Abrechnung, sonst ab der ältesten Nachricht auf dem Kanal. Nachrichten verfallen nach zwölf Stunden: Läuft ein Abend länger als zwölf Stunden ohne Spielende, kann sich der Takt der Abrechnung einmal verschieben.
+- Die Rundenenden kommen aus den Nachrichten des Kanals, und die verfallen nach zwölf Stunden. Wer am nächsten Tag weiterwettet, kann deshalb alte Zahlen vom Vorabend in der Runde sehen, bis der Spielleiter einmal abrechnet.
 
 ## Offline und Aktualisierungen
 

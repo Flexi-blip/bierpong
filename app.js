@@ -902,6 +902,26 @@ function wettenStarten() {
   const staende = new Map(), standGelesen = new Set(), wartend = [];
   let lage = abrechnungsLage([], 0), komplett = false, gelesen = false, leseVersuch = Date.now(), meldeUhr, abgerechnet = 0;
   const quote = fach => ({ .5: "halb", 2: "doppelt", 3: "dreifach" })[fach];
+  const sortenName = k => k === "k" ? "König" : KATEGORIEN[k].name;
+  // Worauf ein Name gerade setzt: Das geht mit seinem Stand an alle Handys und steht dort in der Runde (gueltigesLaufend in logik.js)
+  const laufendVon = k => gueltigesLaufend([
+    ...standVon(k).liste.filter(w => w.aus === null && !w.b).map(w => ["t", (w.ja ? "j" : "n") + w.minuten, w.ab]), // gebucht heißt entschieden, auch in den Sekunden nach dem Öffnen, in denen die Uhr noch nichts entscheidet
+    ...naechsterVon(k).liste.filter(w => w.aus === null && !w.verfallen).map(w => ["n", `${w.plan}|${w.spiel}|${w.i}`, w.ab]),
+    ...sorteVon(k).liste.filter(w => w.aus === null).map(w => ["s", w.k, w.ab]),
+    ...rouletteVon(k).liste.filter(w => w.aus === null).map(w => ["r", w.feld, w.ab])]);
+  function laufendText([art, wahl]) {
+    if (art === "t") return `${wahl[0] === "j" ? "Becher" : "Kein Becher"} in ${wahl.slice(1)} Min.`;
+    if (art === "r") return "Roulette: " + FELDER[wahl].name;
+    if (art === "s") return "Sorte: " + sortenName(wahl);
+    const [plan, spiel, i] = wahl.split("|"), lauf = planJetzt?.id === plan ? laufendesSpiel(planJetzt) : null;
+    return lauf && lauf.r + "-" + lauf.m === spiel ? "Nächster: " + teamTeile(lauf.teams[i])[0] : ""; // ohne das Spiel im Plan gibt es keinen Teamnamen
+  }
+  // Dasselbe für die Namen der anderen Handys, aus ihrer Meldung für die laufende Runde. Was ein Becher oder die Uhr schon entschieden hat, steht nicht mehr da.
+  function fremdLaufend() {
+    const lauf = planJetzt?.id ? laufendesSpiel(planJetzt) : null, tisch = { becher: [...treffer], seiten: spielJetzt.treffer, spiel: lauf ? `${planJetzt.id}|${lauf.r}-${lauf.m}` : null };
+    return [...staende.values()].filter(e => e.p === lage.offen && !konten.some(k => klein(k.name) === klein(e.name)))
+      .flatMap(e => e.laeuft.filter(x => laufendOffen(x, tisch, Date.now())).map(x => [e.name, x]));
+  }
   // Der gewählte Name: Für ihn gelten die Knöpfe in allen Reitern, auch Automat und 17 und 4
   const spieler = () => konten.find(k => k.name === wer) ?? konten[0];
   const ansage = zahl => zahl === 0 ? "Null" : zahl + (kesselFarbe(zahl) === "rot" ? " Rot" : " Schwarz");
@@ -969,7 +989,7 @@ function wettenStarten() {
 
   // --- Nächste Sorte: Ein Tipp auf die Sorte des nächsten gescannten Bechers. Braucht kein Turnier.
   function sorteKasten(konto, i) {
-    const letzte = sorteVon(konto).liste.at(-1), n = zahl => kartenText(`{${zahl}}`, runde.stufe), name = k => k === "k" ? "König" : KATEGORIEN[k].name;
+    const letzte = sorteVon(konto).liste.at(-1), n = zahl => kartenText(`{${zahl}}`, runde.stufe), name = sortenName;
     const gefallen = k => k === "k" ? "Der Königsbecher ist gefallen" : `Ein ${KATEGORIEN[k].name}-Becher ist gefallen`;
     if (letzte?.aus === null) return el("section", { class: kasten(konto) }, el("h3", {}, konto.name),
       el("p", { class: "laeuft", "data-f": "sorte-" + i, tabindex: "-1" }, "Fällt als Nächstes", el("span", {}, name(letzte.k)), el("small", { "data-ab": letzte.ab }, wartet(letzte.ab))));
@@ -1178,15 +1198,17 @@ function wettenStarten() {
     wartend.length = 0;
     if (neu.some((k, i) => k !== konten[i])) setze(neu);
   }
-  // Was im Buch steht, erfahren die anderen Handys: eine Meldung pro Name und Abschnitt, wenn sich etwas geändert hat.
+  // Was im Buch steht und worauf jemand gerade setzt, erfahren die anderen Handys: eine Meldung pro Name und Abschnitt, wenn sich etwas geändert hat.
   // Kurz gesammelt, damit ein Becher, der drei Wetten entscheidet, eine Meldung auslöst und nicht drei.
-  const ungemeldet = () => konten.flatMap(k => [...new Set([...lage.faellig, lage.offen])].map(p => [k.name, p, JSON.stringify(k.buch[p] ?? {})]).filter(([, p, text]) => (k.gemeldet[p] ?? "{}") !== text));
+  const meldeText = (k, p) => JSON.stringify([k.buch[p] ?? {}, p === lage.offen ? laufendVon(k) : []]);
+  const ungemeldet = () => konten.flatMap(k => [...new Set([...lage.faellig, lage.offen])].map(p => [k.name, p, meldeText(k, p)]).filter(([, p, text]) => (k.gemeldet[p] ?? "[{},[]]") !== text));
   function melden() {
     if (!komplett || meldeUhr || !ungemeldet().length) return;
     meldeUhr = setTimeout(async () => {
       let geschafft = true;
       for (const [name, p, text] of ungemeldet()) {
-        try { await tischSenden({ art: "stand", name, p, posten: JSON.parse(text), z: Date.now() }); } catch { geschafft = false; break; }
+        const [posten, laeuft] = JSON.parse(text);
+        try { await tischSenden({ art: "stand", name, p, posten, laeuft, z: Date.now() }); } catch { geschafft = false; break; }
         setze(konten.map(k => k.name === name ? { ...k, gemeldet: { ...k.gemeldet, [p]: text } } : k));
       }
       // Ohne Netz: später noch einmal. Sonst nachsehen, ob inzwischen Neues dazugekommen ist.
@@ -1206,7 +1228,7 @@ function wettenStarten() {
   }
 
   // Woran die Uhr merkt, dass sich etwas entschieden hat und neu gemalt werden muss
-  const zustand = () => konten.map(k => standVon(k).liste.map(w => w.aus).join()).join("|");
+  const zustand = () => konten.map(k => standVon(k).liste.map(w => w.aus).join()).join("|") + "#" + fremdLaufend().length;
   function malen(fokus) {
     // Zeichnet die Seite von selbst neu (Nachricht, Uhr, Kessel kommt ins Bild), bleibt der Fokus auf dem Knopf, auf dem er war
     const aktiv = document.activeElement;
@@ -1305,7 +1327,7 @@ function wettenStarten() {
     // --- Siegerwette: die offenen Spiele des geteilten Turnierplans
     const setzer = spieler();
     [...$("w-einsatz").children].forEach((knopf, i) => knopf.setAttribute("aria-pressed", i + 1 === einsatz));
-    const kaesten = [];
+    const kaesten = [], siegOffen = []; // siegOffen: die Wetten auf Spiele, die noch laufen, für die Runde
     let offene = 0;
     if (t?.id) for (let r = 0, runden = rundenAnzahl(t); r < runden; r++) for (let m = 0; m < t.runde1.length >> r; m++) {
       const [a, b] = paarung(t, r, m), spiel = r + "-" + m, gewinner = sieger(t, r, m);
@@ -1317,6 +1339,7 @@ function wettenStarten() {
         continue;
       }
       offene++;
+      siegOffen.push(...wetten);
       const gewaehlt = [a, b].includes(auswahl[spiel]) ? auswahl[spiel] : null, darf = setzer && !wetten.some(w => w.wer === klein(setzer.name));
       const toreHier = spielJetzt.stand.get(`${t.id}|${spiel}`) ?? [0, 0];
       const teamKnopf = (name, i) => {
@@ -1339,20 +1362,28 @@ function wettenStarten() {
       : !offene ? "Gerade ist kein Spiel offen."
       : !konten.length ? "Erst oben einen Namen eintragen." : "";
 
-    // --- Runde: oben die Abrechnung, solange sie dasteht (in Worten), darunter der laufende Abschnitt (als +3 −1). Unter jedem Namen steht, woraus die Zahlen entstanden sind.
-    const zeile = (z, worte) => el("li", {}, el("span", {}, z.name, el("small", {}, postenText(z.posten))), el("div", {},
+    // --- Runde: die Liste für alle Handys. Oben die Abrechnung der letzten Runde, solange sie dasteht (in Worten), darunter die laufende Runde (als +3 −1).
+    // Unter jedem Namen steht, woraus die Zahlen entstanden sind und worauf er gerade setzt.
+    const setzt = new Map(); // Name klein → [Name, Texte]
+    const dazu = (name, text) => { if (text) (setzt.get(klein(name)) ?? setzt.set(klein(name), [name, []]).get(klein(name)))[1].push(text); };
+    for (const k of konten) for (const x of laufendVon(k)) dazu(k.name, laufendText(x));
+    for (const [name, x] of fremdLaufend()) dazu(name, laufendText(x));
+    for (const w of siegOffen) dazu(w.name, `Sieger: ${w.einsatz} auf ${teamTeile(w.team)[0]}`);
+    const zeile = (z, worte) => el("li", {}, el("span", {}, z.name, el("small", {}, postenText(z.posten)),
+        ...(!worte && setzt.has(klein(z.name)) ? [el("span", { class: "setzt" }, "setzt auf ", ...setzt.get(klein(z.name))[1].map(text => el("i", {}, text)))] : [])), el("div", {},
       ...(z.verteilen ? [el("b", { class: "plus" }, ...(worte ? ["verteilt ", el("i", {}, String(z.verteilen))] : ["+" + z.verteilen]))] : []),
       ...(z.trinken ? [el("b", {}, ...(worte ? ["trinkt ", el("i", {}, String(z.trinken))] : ["−" + z.trinken]))] : [])));
-    const steht = lage.faellig.length > 0, faellig = tafelStand(andere, konten, lage.faellig), laufend = tafelStand(andere, konten, [lage.offen]);
+    const steht = lage.faellig.length > 0, faellig = tafelStand(andere, konten, lage.faellig), zahlenZeilen = tafelStand(andere, konten, [lage.offen]);
+    // Wer nur gesetzt hat und noch kein Ergebnis, steht darunter
+    const laufend = [...zahlenZeilen, ...[...setzt].filter(([name]) => !zahlenZeilen.some(z => klein(z.name) === name)).map(([, [name]]) => ({ name, verteilen: 0, trinken: 0, posten: {} })).sort((x, y) => x.name.localeCompare(y.name, "de"))];
     $("r-faellig").hidden = !steht;
-    $("r-grund").textContent = !steht ? "" : lage.letzter.grund === "becher" ? `${ABRECHNUNG_BECHER} Becher wurden getroffen.` : lage.letzter.grund === "neu" ? "Der Spielleiter hat abgerechnet."
+    $("r-grund").textContent = !steht ? "" : lage.letzter.grund === "neu" ? "Der Spielleiter hat abgerechnet."
       : `${rundenName(Number(lage.letzter.spiel.split("-")[0]), lage.letzter.runden)}: ${teamTeile(lage.letzter.sieger)[0]} hat gewonnen.`;
     $("r-abrechnung").replaceChildren(...faellig.map(z => zeile(z, true)));
     $("r-nichts").hidden = faellig.length > 0;
-    $("r-titel").textContent = `${steht ? "Nächste Abrechnung" : "Abrechnung"} in ${lage.fehlen === 1 ? "einem Becher" : lage.fehlen + " Bechern"}`;
+    $("r-titel").textContent = steht ? "Nächste Runde" : "Diese Runde";
     $("r-laeuft").replaceChildren(...laufend.map(z => zeile(z, false)));
     $("r-leer").hidden = laufend.length > 0;
-    $("r-regel").textContent = `Plus verteilst du, Minus trinkst du. Abgerechnet wird alle ${ABRECHNUNG_BECHER} Becher und am Spielende.`;
     // Eine neue Abrechnung soll niemand verpassen. Nicht für eine, die beim Öffnen der Seite schon dasteht.
     if (steht && lage.letzter.zeit !== abgerechnet && gelesen) brummen([40, 60, 40]);
     if (steht) abgerechnet = lage.letzter.zeit;
