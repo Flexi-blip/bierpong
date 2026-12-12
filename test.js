@@ -378,17 +378,18 @@ for (const stufe of Object.keys(STUFEN))
   assert.deepEqual([...spielstand([becher("a", 100), turnier(bahn, 100, 1)], jetzt).stand], [["plan1|0-0", [0, 1]]], "In derselben Sekunde gilt erst der Plan, dann der Treffer");
 
   // --- Nächster Treffer: Der erste Treffer im selben Spiel nach dem Vorlauf entscheidet
-  const tipp = (alter, i, fach = 1, spiel = "0-0") => ({ t: (sek - alter) * 1000, plan: "plan1", spiel, i, fach });
-  // Vor 115 s gesetzt: Der Treffer von A vor 90 s entscheidet. Vor 95 s gesetzt: Die Treffer von A vor 90 und 80 s kommen zu früh, D vor 70 s entscheidet.
-  const tipps = naechsterStand([tipp(115, 0), tipp(95, 0), tipp(95, 1, 2)], st.treffer, bahn);
+  // tipp(alter): ein Tipp, dessen Vorlauf vor „alter“ Sekunden zu Ende war
+  const tipp = (alter, i, fach = 1, spiel = "0-0") => ({ t: (sek - alter) * 1000 - WETT_VORLAUF, plan: "plan1", spiel, i, fach });
+  // Vorlauf vor 95 s zu Ende: Der Treffer von A vor 90 s entscheidet. Vor 75 s zu Ende: Die Treffer von A vor 90 und 80 s kommen zu früh, D vor 70 s entscheidet.
+  const tipps = naechsterStand([tipp(95, 0), tipp(75, 0), tipp(75, 1, 2)], st.treffer, bahn);
   assert.deepEqual(tipps.liste.map(w => [w.aus, w.punkte, w.verteilen, w.trinken, w.verfallen]), [[true, NAECHSTER.punkte, NAECHSTER.verteilen, 0, false], [false, 0, 0, NAECHSTER.trinken, false], [true, 2 * NAECHSTER.punkte, 2 * NAECHSTER.verteilen, 0, false]]);
   assert.equal(tipps.punkte, 3 * NAECHSTER.punkte, "Wer auf den Rückstand setzt, gewinnt doppelt");
-  const laeuftNoch = naechsterStand([tipp(30, 0, 1, "0-1")], st.treffer, setzeSieger(bahn, 0, 0, "A")).liste[0];
+  const laeuftNoch = naechsterStand([tipp(10, 0, 1, "0-1")], st.treffer, setzeSieger(bahn, 0, 0, "A")).liste[0];
   assert.deepEqual([laeuftNoch.aus, laeuftNoch.verfallen, laeuftNoch.ab], [null, false, (sek - 10) * 1000], "Noch kein Treffer nach dem Vorlauf: Die Wette läuft");
   // Verfallen: Das Spiel ist entschieden, ein anderer Plan gilt oder das Turnier ist vorbei. Ohne Plan (noch nicht gelesen) bleibt die Wette offen.
-  const verfallen = t => naechsterStand([tipp(30, 0)], st.treffer, t).liste[0].verfallen;
+  const verfallen = t => naechsterStand([tipp(10, 0)], st.treffer, t).liste[0].verfallen;
   assert.deepEqual([bahn, setzeSieger(bahn, 0, 0, "A"), { ...bahn, id: "plan2" }, finale, null].map(verfallen), [false, true, true, true, false]);
-  assert.equal(naechsterStand([tipp(95, 0)], st.treffer, finale).liste[0].aus, false, "Was entschieden ist, bleibt entschieden, auch wenn das Spiel vorbei ist");
+  assert.equal(naechsterStand([tipp(75, 0)], st.treffer, finale).liste[0].aus, false, "Was entschieden ist, bleibt entschieden, auch wenn das Spiel vorbei ist");
   const mitTipps = { ...neuesKonto("Anna", jetzt), naechster: [tipp(30, 1, 2), { ...tipp(5, 0), i: 2 }, { ...tipp(5, 0), plan: "" }, { ...tipp(5, 0), spiel: "x" }, { ...tipp(5, 0), fach: 3 }, { ...tipp(5, 0), t: "jetzt" }, null] };
   assert.deepEqual(gueltigeKonten([mitTipps], jetzt)[0].naechster, [tipp(30, 1, 2)], "Nur brauchbare Tipps überstehen das Speichern");
   assert.deepEqual(gueltigeKonten([{ ...neuesKonto("Alt", jetzt), naechster: undefined }], jetzt)[0].naechster, [], "Ein Konto von vor dieser Wette");

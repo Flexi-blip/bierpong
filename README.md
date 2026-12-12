@@ -53,11 +53,11 @@ Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht we
 
 - Als Treffer zählt jeder gescannte Becher. Die Kartenseite meldet ihn von selbst, wenn sie über einen Sticker oder den Scanner der Seite geöffnet wird. Nicht als Treffer zählen Neuladen und die Zurück-Taste.
 - Wird im Zeitfenster ein Becher gescannt, gewinnt „Ein Becher fällt“ sofort. Läuft die Zeit ohne Scan ab, gewinnt „Kein Becher fällt“.
-- Die Wette zählt erst 20 Sekunden nach dem Setzen. Sonst würde jeder auf den Treffer setzen, den er gerade gesehen hat und der gleich gescannt wird.
+- Die Wette zählt erst 7 Sekunden nach dem Setzen (`WETT_VORLAUF` in `logik.js`). Sonst würde jeder auf den Treffer setzen, den er gerade gesehen hat und der gleich gescannt wird.
 - Punkte und Schlücke stehen in `WETT_ZEITEN` in `logik.js`: je kürzer die Zeit, desto mehr bringt „fällt“, je länger, desto mehr bringt „fällt nicht“. Nach 3 Gewinnen in Folge zählt der nächste doppelt, nach 6 dreifach. Die Schlücke richten sich nach dem Härtegrad der Runde.
 - Wetten und Konten liegen nur auf dem Handy. Gespeichert wird nie das Ergebnis, sondern nur die Wette und die Zeiten der Scans. Kommt ein Scan verspätet an, stimmt die Abrechnung danach trotzdem.
 
-**Roulette.** Jeder gescannte Becher dreht den Kessel. Wer einen Namen eingetragen hat, setzt mit einem Tipp auf Rot, Schwarz, ein Dutzend oder die Null. Der nächste gescannte Becher entscheidet, auch hier erst 20 Sekunden nach dem Setzen.
+**Roulette.** Jeder gescannte Becher dreht den Kessel. Wer einen Namen eingetragen hat, setzt mit einem Tipp auf Rot, Schwarz, ein Dutzend oder die Null. Der nächste gescannte Becher entscheidet, auch hier erst 7 Sekunden nach dem Setzen.
 
 - Die Zahl wird aus der Sekunde berechnet, in der der Dienst den Scan bekommen hat (`kesselZahl` in `logik.js`). So zeigen alle Handys dieselbe Zahl, ohne dass dafür eine Nachricht nötig ist.
 - Punkte und Schlücke stehen in `FELDER` in `logik.js`. Daneben heißt einen Schluck trinken, je nach Härtegrad der Runde.
@@ -73,7 +73,7 @@ Wer am Automaten und bei 17 und 4 spielt, wählt bei mehreren Namen unter „Wer
 
 **Spielstand.** Jeder Becher-Sticker kennt seine Tischseite. Wird ein Hopfen-Becher gescannt, hat das Team auf der Malz-Seite getroffen, und umgekehrt. Daraus zählt jedes Handy die Treffer des laufenden Spiels: Sie stehen im Turnierplan am Spiel und im Wettbüro über „Nächster Treffer“. Dafür muss ein Turnierplan laufen, und es zählen nur Sticker mit Tischseite.
 
-**Nächster Treffer.** Ein Tipp darauf, welches Team als Nächstes trifft. Der nächste gescannte Becher mit Tischseite entscheidet, frühestens 20 Sekunden nach dem Tipp. Richtig: 2 Punkte, einen Schluck verteilen. Falsch: einen Schluck trinken. Wer auf das Team setzt, das gerade hinten liegt, bekommt das Doppelte. Endet das Spiel vorher, verfällt der Tipp. Die Tipps liegen nur auf dem Handy, die Werte stehen als `NAECHSTER` in `logik.js`.
+**Nächster Treffer.** Ein Tipp darauf, welches Team als Nächstes trifft. Der nächste gescannte Becher mit Tischseite entscheidet, frühestens 7 Sekunden nach dem Tipp. Richtig: 2 Punkte, einen Schluck verteilen. Falsch: einen Schluck trinken. Wer auf das Team setzt, das gerade hinten liegt, bekommt das Doppelte. Endet das Spiel vorher, verfällt der Tipp. Die Tipps liegen nur auf dem Handy, die Werte stehen als `NAECHSTER` in `logik.js`.
 
 **Siegerwette.** Wer einen Namen eingetragen hat, setzt 1 bis 5 Schlücke auf ein Team in einem offenen Spiel des Turnierplans. Pro Name und Spiel zählt die erste Wette. Tippt der Spielleiter im Turnierplan den Sieger an, rechnet jedes Handy von selbst ab: Verlierer trinken ihren Einsatz, Gewinner verteilen ihn und bekommen doppelt so viele Punkte. Der Spielstand beim Setzen bestimmt die Quote (`siegQuote` in `logik.js`): Liegt das Team zwei Treffer vorn, zählt der Gewinn halb, bei zwei Treffern Rückstand doppelt, bei vier dreifach. Wer verliert, trinkt immer den ganzen Einsatz. Jeder Turnierplan trägt dafür eine zufällige Kennung, damit ein neues Turnier keine alten Wetten erbt.
 

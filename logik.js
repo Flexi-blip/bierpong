@@ -240,7 +240,7 @@ const WETT_ZEITEN = { // Minuten → [Punkte, Schlücke zum Verteilen]
   2: { ja: [3, 2], nein: [4, 2] },
   5: { ja: [1, 1], nein: [8, 4] },
 };
-const WETT_VORLAUF = 20000; // so viele ms nach dem Setzen zählt noch kein Scan: Sonst setzt jeder auf den Treffer, den er gerade gesehen hat
+const WETT_VORLAUF = 7000; // so viele ms nach dem Setzen zählt noch kein Scan: Sonst setzt jeder auf den Treffer, den er gerade gesehen hat
 const WETT_KARENZ = 10000;  // so lange nach Ablauf kann ein Scan noch verspätet ankommen. Erst danach steht fest: kein Treffer
 // Jeder Gewinn verlängert die Serie. Nach 3 Gewinnen in Folge zählt der nächste doppelt, nach 6 dreifach. Eine verlorene Wette löscht die Serie.
 const serienFach = serie => serie >= 6 ? 3 : serie >= 3 ? 2 : 1;
