@@ -93,7 +93,7 @@
 <header class="hinweis">
   <h1>Sticker drucken</h1>
   <ol>
-    <li>Alle Sticker gehören zu einer Lobby. Wer einen scannt, spielt dort mit. Wer den Spielleiter-Sticker scannt, leitet sie.</li>
+    <li>Becher-Sticker und Geschenkkarte gelten für jede Lobby. Nur „Mitspielen“ und „Spielleiter“ gehören zur Lobby unten: Wer „Mitspielen“ scannt, spielt dort mit, wer den Spielleiter-Sticker scannt, leitet sie.</li>
     <li>Auf jedem Becher-Sticker steht seine Tischseite. Im Turnierplan steht, welches Team wo spielt.</li>
     <li>Das Format steht auf der Packung der Etiketten.</li>
     <li>Erst mit Hilfslinien auf normalem Papier drucken und gegen einen Etikettenbogen halten. Sitzt es schief, mit „Verschieben“ ausgleichen.</li>
@@ -139,7 +139,7 @@
   $("dy").value = zahl(gemerkt.dy, 10);
   $("linien").checked = gemerkt.linien === true;
 
-  // Jeder Sticker trägt die Lobby in seinem Code. Hat dieser Browser noch keine, macht die Druckseite eine auf.
+  // Hat dieser Browser noch keine Lobby, macht die Druckseite eine auf.
   const BASIS = "https://davidpong.de/";
   let lobby = "";
   try { lobby = gueltigeLobby(JSON.parse(localStorage.getItem("bierpong-lobby"))); } catch {}
@@ -149,7 +149,8 @@
   }
   $("lobby").value = lobby;
   // Becher-Sticker tragen auch die Tischseite: Daran erkennt die Karte, welches Team getroffen wurde.
-  const adresse = (art, seite) => BASIS + ({ david: "?p=david&", leiter: "?p=spielleiter&", start: "?" }[art] ?? `?k=${art}&s=${seite}&`) + "l=" + lobby;
+  // Nur „Mitspielen“ und „Spielleiter“ tragen die Lobby. Becher und Geschenkkarte bleiben kleben und gelten für jede Runde.
+  const adresse = (art, seite) => BASIS + ({ david: "?p=david", leiter: "?p=spielleiter&l=" + lobby, start: "?l=" + lobby }[art] ?? `?k=${art}&s=${seite}`);
 
   function etikett([art, seite]) {
     const sorte = KATEGORIEN[art];

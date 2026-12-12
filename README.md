@@ -20,7 +20,7 @@ Spielen: https://davidpong.de/
 
 ## Karten ändern
 
-Alle Karten stehen in `karten.js`, unter `KATEGORIEN`. Jede Karte ist eine Zeile nach dem Muster `["Titel", "Was passiert."],`. Zeile ändern, löschen oder eine neue einfügen, speichern, hochladen (siehe „Hochladen“). Die Sticker bleiben gültig, weil der QR-Code nur Kategorie und Lobby enthält und nicht die einzelne Karte.
+Alle Karten stehen in `karten.js`, unter `KATEGORIEN`. Jede Karte ist eine Zeile nach dem Muster `["Titel", "Was passiert."],`. Zeile ändern, löschen oder eine neue einfügen, speichern, hochladen (siehe „Hochladen“). Die Sticker bleiben gültig, weil der QR-Code nur Kategorie und Tischseite enthält und nicht die einzelne Karte.
 
 Schlücke stehen als Zahl in geschweiften Klammern: Aus `{2}` wird auf der Karte „2 Schlücke“, aus `{1}` „einen Schluck“. Der Härtegrad rechnet diese Zahlen um.
 
@@ -33,8 +33,8 @@ Nach einer Änderung prüft `node test.js`, ob alles noch stimmt.
 Jede Runde spielt in ihrer eigenen Lobby. Teams, Turnierplan, Wetten und Härtegrad gelten nur dort. Beim ersten Aufruf fragt die Seite nach der Lobby: Code scannen, die sechs Zeichen eintippen oder eine neue erstellen. Das Handy merkt sich die Lobby (`bierpong-lobby`), auch nach dem Schließen, bis jemand unter „Einladen“ auf „Lobby verlassen“ tippt.
 
 - „Einladen“ auf der Startseite zeigt QR-Code und Code der Lobby zum Weitergeben. Dahinter steht der Link `https://davidpong.de/?l=CODE`.
-- Jeder gedruckte Sticker trägt die Lobby. Wer einen Becher scannt, ist dabei.
-- Ein Link oder Sticker einer anderen Lobby wechselt dorthin, das Handy fragt vorher einmal nach. Beim Wechseln und Verlassen löscht es, was zur alten Lobby gehört: Teams, Turnierplan und Wettkonten (`LOBBY_DATEN` in `app.js`).
+- Becher-Sticker und Geschenkkarte tragen keine Lobby: Sie bleiben kleben und gelten für jede Runde. Steht in einem älteren Druck noch eine Lobby im Code, zählt sie nicht (`lobbyAusCode` in `logik.js`). In die Lobby kommt man über den Code, die Einladung oder den Mitspielen-Sticker.
+- Ein Link, Mitspielen- oder Spielleiter-Sticker einer anderen Lobby wechselt dorthin, das Handy fragt vorher einmal nach. Beim Wechseln und Verlassen löscht es, was zur alten Lobby gehört: Teams, Turnierplan und Wettkonten (`LOBBY_DATEN` in `app.js`).
 - Karten ziehen und die Widmung gehen auch ohne Lobby.
 - Wer die Lobby aufmacht, ist ihr Spielleiter (siehe „Spielleiter und Mitglieder“).
 - Der Code hat sechs Zeichen ohne 0, O, 1, I und L (`LOBBY_ZEICHEN` in `logik.js`). Er ist kein Passwort: Wer ihn kennt, spielt mit und kann alles, was jeder am Tisch kann.
@@ -109,7 +109,7 @@ Beim ersten Aufruf speichert das Handy die ganze Seite. Danach läuft das Spiel 
 
 ## Scannen und Überspringen
 
-Der Scan-Knopf in der Leiste öffnet die Kamera in der Seite, „Becher scannen“ unter jeder Karte auch. Gelesen werden nur die Kategorie des Bechers und die Lobby, geöffnet wird immer die eigene Seite. Eine Karte gibt es nur über einen Sticker: Die Becher auf der Startseite zeigen den Aufbau, der Ball dort ist Spielzeug, und im Scanner lässt sich keine Sorte von Hand wählen. „Überspringen“ zieht eine andere Karte derselben Kategorie und kostet 3 Schlücke, je nach Härtegrad 2 oder 6.
+Der Scan-Knopf in der Leiste öffnet die Kamera in der Seite, „Becher scannen“ unter jeder Karte auch. Gelesen werden nur die Kategorie des Bechers und seine Tischseite, bei Einladungen die Lobby; geöffnet wird immer die eigene Seite. Eine Karte gibt es nur über einen Sticker: Die Becher auf der Startseite zeigen den Aufbau, der Ball dort ist Spielzeug, und im Scanner lässt sich keine Sorte von Hand wählen. „Überspringen“ zieht eine andere Karte derselben Kategorie und kostet 3 Schlücke, je nach Härtegrad 2 oder 6.
 
 ## Spielleiter und Mitglieder
 
@@ -123,7 +123,7 @@ Der Härtegrad gilt für alle Handys: entspannt (halbe Schlücke), normal oder e
 
 Auf derselben Seite rechnet „Jetzt abrechnen“ für alle ab: Jedes Handy bucht im Wettbüro, was bis dahin entschieden ist, zeigt die Abrechnung und leert offene Wetten und Serien, die Namen bleiben. Das gilt auch für das Handy des Spielleiters. Dieselbe Meldung leert kein zweites Mal (`bierpong-wetten-neu`). Teams und Turnierplan bleiben unberührt.
 
-„Lobby erstellen“ unter „Neue Lobby“ macht nach einer Rückfrage eine neue Lobby auf und zeigt ihren Code. Das Handy leitet dann die neue. Die alte bleibt bestehen, und gedruckte Sticker gehören weiter zu ihr.
+„Lobby erstellen“ unter „Neue Lobby“ macht nach einer Rückfrage eine neue Lobby auf und zeigt ihren Code. Das Handy leitet dann die neue. Die alte bleibt bestehen, und gedruckte Mitspielen- und Spielleiter-Sticker gehören weiter zu ihr. Becher-Sticker gelten auch in der neuen.
 
 Der Härtegrad liegt bei einem eigenen Nachrichtendienst (ntfy auf einem eigenen Server) auf dem Runden-Kanal der Lobby (`kanal("runde")` in `app.js`). Jede Karte liest ihn beim Öffnen. Ist der Dienst nicht erreichbar, gilt der zuletzt bekannte Stand, und gibt es ihn einmal nicht mehr, bleibt alles auf normal.
 
@@ -159,7 +159,7 @@ Es bleibt bei „der Werfer“, wenn es keinen Turnierplan oder kein laufendes S
 
 Blatt 1 enthält 20 Becher-Sticker, je zehn für Hopfen und Malz, und die Geschenkkarte für David, Blatt 2 den Mitspielen-Sticker für den Tisch, den Spielleiter-Sticker für den Gastgeber und Ersatz-Sticker.
 
-Alle Sticker eines Drucks gehören zu einer Lobby. Die Druckseite nimmt die Lobby dieses Browsers und legt eine an, wenn es noch keine gibt. Spielleiter wird dann, wer den Spielleiter-Sticker scannt. Im Feld „Lobby-Code“ lässt sich für eine andere drucken. Sticker ohne Lobby aus einem älteren Druck ziehen weiter Karten, bringen aber niemanden in eine Lobby.
+Nur der Mitspielen- und der Spielleiter-Sticker gehören zu einer Lobby. Die Druckseite nimmt die Lobby dieses Browsers und legt eine an, wenn es noch keine gibt. Spielleiter wird dann, wer den Spielleiter-Sticker scannt. Im Feld „Lobby-Code“ lässt sich für eine andere drucken. Becher-Sticker und Geschenkkarte ziehen Karten in jeder Lobby und bringen niemanden in eine.
 
 1. Probedruck mit Hilfslinien auf normalem Papier machen und mit einem Etikettenbogen gegen das Licht halten.
 2. Sitzt der Druck daneben, mit „Verschieben“ in Millimetern ausgleichen. Der Browser merkt sich die Einstellung.

@@ -32,9 +32,9 @@ function lobbyAufmachen() {
 }
 // Ein fremder Link oder Sticker darf Teams und Wettkonten dieser Lobby nicht ungefragt löschen.
 const lobbyAnnehmen = code => !lobby || code === lobby || confirm(`In die Lobby ${code} wechseln? Teams, Turnier und Wetten der jetzigen Lobby sind dann auf diesem Handy weg.`);
-// Ein Link mit ?l=… tritt bei: der Code zum Weitergeben und jeder Sticker. Danach verschwindet er aus der Adresse.
+// Ein Link mit ?l=… tritt bei: der Code zum Weitergeben, „Mitspielen“ und der Spielleiter-Sticker. Becher-Sticker nicht (lobbyAusCode). Danach verschwindet er aus der Adresse.
 if (frage.has("l")) {
-  const neu = gueltigeLobby(frage.get("l"));
+  const neu = lobbyAusCode(location.href);
   if (neu && lobbyAnnehmen(neu)) {
     lobbySetzen(neu);
     if (frage.get("p") === "spielleiter") merke("bierpong-leiter", neu); // der Spielleiter-Sticker
@@ -196,7 +196,7 @@ async function scannerOeffnen(nurLobby = false) {
         brummen(25);
         dialog.close();
         const dabei = l && lobbyAnnehmen(l), chef = dabei && !!leiterAusCode(text);
-        if (dabei) lobbySetzen(l); // Sticker und Einladungen tragen die Lobby: Wer scannt, spielt mit
+        if (dabei) lobbySetzen(l); // Einladungen tragen die Lobby, Becher-Sticker nicht
         if (chef) merke("bierpong-leiter", l); // der Spielleiter-Sticker
         const s = seiteAusCode(text);
         if (k) { gescanntMerken(); location.href = "?k=" + k + (s && "&s=" + s); } // immer die eigene Seite, egal was im Code steht

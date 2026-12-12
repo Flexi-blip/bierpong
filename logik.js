@@ -95,11 +95,14 @@ function gueltigeLobby(wert) {
 function neueLobby(zufall = Math.random) {
   return Array.from({ length: LOBBY_LAENGE }, () => LOBBY_ZEICHEN[Math.floor(zufall() * LOBBY_ZEICHEN.length)]).join("");
 }
-// Der Lobby-Code aus einem gescannten Link (?l=…), sonst "". Die Sticker tragen ihn zusätzlich zur Kategorie.
+// Der Lobby-Code aus einem Link (?l=…), sonst "".
+// Becher-Sticker (?k=…) und die Geschenkkarte (?p=david) kleben länger, als eine Lobby lebt: Sie bringen niemanden in eine Lobby,
+// auch wenn ein älterer Druck sie noch im Code trägt (Felix am 12.12.2026).
 function lobbyAusCode(text) {
   try {
-    const adresse = new URL(text);
-    return /^https?:$/.test(adresse.protocol) ? gueltigeLobby(adresse.searchParams.get("l")) : "";
+    const adresse = new URL(text), frage = adresse.searchParams;
+    if (frage.has("k") || frage.get("p") === "david") return "";
+    return /^https?:$/.test(adresse.protocol) ? gueltigeLobby(frage.get("l")) : "";
   } catch { return ""; } // kein Link
 }
 // Ein QR-Code als SVG. qrcode ist die Bibliothek aus fremd/qrcode.js. Der weiße Rand von 4 Modulen gehört zum Standard.

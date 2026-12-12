@@ -660,7 +660,10 @@ assert.equal(sieger({ ...t, tipps: { ...t.tipps, "1-0": "Z" } }, 1, 0), null, "U
   assert.equal(leiterAusCode("https://davidpong.de/?p=spielleiter&l=k7m2qp"), "K7M2QP");
   for (const kein of ["https://davidpong.de/?l=K7M2QP", "https://davidpong.de/?k=s&l=K7M2QP", "https://davidpong.de/?p=teams&l=K7M2QP", "https://davidpong.de/?p=spielleiter", "https://davidpong.de/?p=spielleiter&l=nix", "spielleiter", ""])
     assert.equal(leiterAusCode(kein), "", "Kein Spielleiter-Sticker: " + kein);
-  assert.equal(lobbyAusCode("https://davidpong.de/?k=s&l=k7m2qp"), "K7M2QP", "Becher-Sticker tragen die Lobby mit");
+  assert.equal(lobbyAusCode("https://davidpong.de/?k=s&l=k7m2qp"), "", "Aufgeklebte Becher-Sticker bringen niemanden in eine Lobby, auch aus dem alten Druck");
+  assert.equal(lobbyAusCode("https://davidpong.de/?k=s&s=a&l=K7M2QP"), "");
+  assert.equal(lobbyAusCode("https://davidpong.de/?p=david&l=K7M2QP"), "", "Die Geschenkkarte auch nicht");
+  assert.equal(lobbyAusCode("https://davidpong.de/?p=spielleiter&l=K7M2QP"), "K7M2QP", "Der Spielleiter-Sticker gehört zu seiner Lobby");
   assert.equal(kategorieAusCode("https://davidpong.de/?k=s&l=K7M2QP", KATEGORIEN), "s");
   for (const ohne of ["https://davidpong.de/", "https://davidpong.de/?k=s", "https://davidpong.de/?l=zu-kurz", "javascript:alert(1)//?l=K7M2QP", "K7M2QP", ""]) assert.equal(lobbyAusCode(ohne), "", `Lobby aus ${ohne}`);
 
