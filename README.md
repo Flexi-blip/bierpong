@@ -99,7 +99,7 @@ Der Scan-Knopf in der Leiste öffnet die Kamera in der Seite. Gelesen werden nur
 
 Jede Lobby hat einen Spielleiter: das Handy, das sie aufgemacht hat. Nur er trägt Namen ein, lost oder teilt Teams ein, startet das Turnier, tippt Sieger an, stellt den Härtegrad ein und setzt die Wetten zurück. Alle anderen sind Mitglieder: Sie scannen Becher, wetten, laden ein und sehen Teams und Turnierplan, aber ohne die Knöpfe dafür. „Becher mischen“, „Spielleiter“ und „Sticker drucken“ gibt es bei ihnen nicht.
 
-- Spielleiter wird auch, wer den Spielleiter-Sticker scannt (`?p=spielleiter&l=CODE`, `leiterAusCode` in `logik.js`). So kommt die Rolle auf das Handy des Gastgebers, wenn die Lobby beim Drucken entstanden ist, und auf ein zweites Handy. Der Sticker gehört deshalb nicht auf den Tisch.
+- Spielleiter wird auch, wer den Spielleiter-Sticker scannt (`?p=spielleiter&l=CODE`, `leiterAusCode` in `logik.js`). So kommt die Rolle auf das Handy des Gastgebers, wenn die Lobby beim Drucken entstanden ist, und auf ein zweites Handy. Denselben Code zeigt die Spielleiter-Seite unter „Weiterer Spielleiter“, damit die Lobby weiterläuft, wenn das erste Handy ausfällt. Beide Handys leiten dann. Der Sticker gehört deshalb nicht auf den Tisch.
 - Die Rolle steht nur auf dem Handy (`bierpong-leiter`, der Code der Lobby). Die Seite blendet den Mitgliedern die Knöpfe aus (`nur-leiter` und `nur-mitglied` in `stil.css`), der Dienst prüft nichts. Das ist mit Absicht eine Spielregel und kein Schloss: Es gibt keinen Schlüssel und kein Passwort.
 - Geht das Handy des Spielleiters verloren und gibt es keinen Sticker, hilft nur eine neue Lobby.
 

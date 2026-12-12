@@ -497,7 +497,7 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .qr { margin-bottom: 1rem; }
 .qr svg { display: block; width: 100%; height: auto; border-radius: .75rem; }
 .qr svg { width: min(88%, 40dvh); margin-inline: auto; } /* schmaler als die Becher darüber, und auf kleinen Handys bleibt „Fertig“ ohne Scrollen im Bild */
-#einladen h2 { margin-bottom: .75rem; }
+#einladen h2, #mitleiter h2 { margin-bottom: .75rem; }
 #einladen form { margin-bottom: 1.25rem; } /* „Lobby verlassen“ steht mit Abstand unter „Fertig“ */
 /* Der Lobby-Code: sechs Becher von oben, einer je Zeichen. Im Einladen-Fenster zum Ablesen, an der Tür zum Füllen. */
 .code { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: .5rem; margin-bottom: 1rem; }

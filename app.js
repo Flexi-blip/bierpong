@@ -297,18 +297,22 @@ function lobbyStarten() {
   document.title = "Lobby – Davids Bierpong";
   zeige("lobby");
 }
-// Der Code zum Weitergeben: als QR-Code für die Kamera und in Buchstaben zum Abtippen
-async function einladen() {
-  $("e-code").replaceChildren(...[...lobby].map(zeichen => el("span", {}, zeichen)));
-  $("e-code").ariaLabel = [...lobby].join(" "); // einzeln, damit Vorleseprogramme buchstabieren
-  $("e-qr").replaceChildren();
-  $("einladen").showModal();
+// Ein Link in diese Lobby als QR-Code. Mit vor = "p=spielleiter&" ist es der Spielleiter-Code (leiterAusCode in logik.js).
+async function lobbyQr(ziel, vor, ersatz) {
+  ziel.replaceChildren();
   try {
     if (!window.qrcode) await ladeSkript("fremd/qrcode.js");
-    $("e-qr").innerHTML = qrBild(new URL("?l=" + lobby, location.href).href, qrcode, "M"); // nur Zahlen aus der eigenen Rechnung, kein fremder Text
+    ziel.innerHTML = qrBild(new URL(`?${vor}l=${lobby}`, location.href).href, qrcode, "M"); // nur Zeichen aus der eigenen Rechnung, kein fremder Text
   } catch {
-    $("e-qr").textContent = "Der QR-Code geht gerade nicht. Der Code reicht auch.";
+    ziel.textContent = ersatz;
   }
+}
+// Der Code zum Weitergeben: als QR-Code für die Kamera und in Buchstaben zum Abtippen
+function einladen() {
+  $("e-code").replaceChildren(...[...lobby].map(zeichen => el("span", {}, zeichen)));
+  $("e-code").ariaLabel = [...lobby].join(" "); // einzeln, damit Vorleseprogramme buchstabieren
+  $("einladen").showModal();
+  lobbyQr($("e-qr"), "", "Der QR-Code geht gerade nicht. Der Code reicht auch.");
 }
 $("e-raus").onclick = () => {
   if (!confirm("Lobby verlassen? Teams, Turnier und Wetten dieser Lobby sind dann auf diesem Handy weg.")) return;
@@ -1330,6 +1334,11 @@ function spielleiterStarten() {
     $("l-wetten-neu").disabled = beschaeftigt;
   }
   // Punkte, Serien und offene Wetten auf allen Handys auf null. Jedes Handy leert seine Konten, sobald es die Meldung liest.
+  // Fällt das Spielleiter-Handy aus, leitet sonst niemand mehr: Ein zweites Handy scannt den Code und leitet mit.
+  $("l-mit").onclick = () => {
+    $("mitleiter").showModal();
+    lobbyQr($("ml-qr"), "p=spielleiter&", "Der QR-Code geht gerade nicht. Netz prüfen und noch mal tippen.");
+  };
   $("l-lobby-neu").onclick = () => {
     if (!confirm("Neue Lobby erstellen? Teams, Turnier und Wetten der jetzigen Lobby sind dann auf diesem Handy weg.")) return;
     lobbyAufmachen();

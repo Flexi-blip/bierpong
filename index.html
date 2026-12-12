@@ -270,6 +270,11 @@
     <button id="l-wetten-neu" class="knopf leise" type="button">Wetten zurücksetzen</button>
     <p id="l-wetten-status" role="status"></p>
   </section>
+  <section aria-labelledby="l-mit-titel">
+    <h2 id="l-mit-titel">Weiterer Spielleiter</h2>
+    <p>Wer den Code scannt, leitet die Lobby mit.</p>
+    <button id="l-mit" class="knopf leise" type="button">Code zeigen</button>
+  </section>
   <section aria-labelledby="l-lobby-titel">
     <h2 id="l-lobby-titel">Neue Lobby</h2>
     <p>Fängt leer an. Alle treten neu bei, gedruckte Sticker gehören zur alten.</p>
@@ -311,6 +316,12 @@
   </section>
 </main>
 
+<dialog id="mitleiter" class="scanner" aria-labelledby="ml-titel">
+  <h2 id="ml-titel">Spielleiter-Code</h2>
+  <div id="ml-qr" class="qr"></div>
+  <p>Auf dem anderen Handy in der App scannen.</p>
+  <form method="dialog"><button class="knopf" autofocus>Fertig</button></form>
+</dialog>
 <dialog id="einladen" class="scanner" aria-labelledby="e-titel">
   <h2 id="e-titel">Lobby-Code</h2>
   <div id="e-code" class="code" role="img"></div>
