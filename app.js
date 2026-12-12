@@ -163,12 +163,12 @@ async function qrLeser() {
 }
 // Ein gescannter Becher ist ein Treffer. Die Kartenseite meldet ihn auf dem Kanal, und das Wettbüro rechnet damit von selbst ab.
 const gescanntMerken = () => { try { sessionStorage.setItem("bierpong-scan", "1"); } catch {} };
-function trefferMelden(seite) {
+function trefferMelden(seite, sorte) {
   let gescannt = false;
   try { gescannt = sessionStorage.getItem("bierpong-scan") === "1"; sessionStorage.removeItem("bierpong-scan"); } catch {}
   // Es zählt: von außen geöffnet (Kamera-App) oder aus dem Scanner der Seite. Es zählt nicht: neu geladen, Zurück-Taste.
   const frisch = (performance.getEntriesByType?.("navigation")[0]?.type ?? "navigate") === "navigate";
-  if (frisch && (gescannt || !document.referrer.startsWith(new URL("./", location.href).href))) tischSenden({ art: "treffer", z: Date.now(), ...(seite && { s: seite }) }).catch(() => {}); // ohne Netz gibt es die Karte trotzdem
+  if (frisch && (gescannt || !document.referrer.startsWith(new URL("./", location.href).href))) tischSenden({ art: "treffer", z: Date.now(), k: sorte, ...(seite && { s: seite }) }).catch(() => {}); // ohne Netz gibt es die Karte trotzdem
 }
 // nurLobby: vor dem Beitreten. Dann zählt nur der Lobby-Code, und es wird keine Karte gezogen.
 async function scannerOeffnen(nurLobby = false) {
@@ -557,7 +557,7 @@ function karteStarten(k) {
   $("k-neu").onclick = () => wechseln(`Übersprungen. Trink ${preis()}.`);
   zeige("karte"); // erst zeigen, dann einpassen: versteckt lässt sich nichts messen
   neueKarte();
-  trefferMelden(seite);
+  trefferMelden(seite, k);
   // Der Plan kann seit dem letzten Scan weitergegangen sein: einmal nachlesen und den Namen berichtigen
   if (lobby && seite) tischLesen().then(nachrichten => {
     if (!nachrichten) return;

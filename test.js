@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU, TEAMNAMEN, SEITEN } = require("./karten.js");
-const { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, spielstand, naechsterStand, NAECHSTER, siegQuote } = require("./logik.js");
+const { sorteStand, sortenTreffer, SORTE, gueltigeSorte, zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, spielstand, naechsterStand, NAECHSTER, siegQuote } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -204,7 +204,7 @@ for (const stufe of Object.keys(STUFEN))
   assert.deepEqual([riss.punkte, riss.serie], [5 * 3 + 10 + 0 + 5 * 3, 3]);
   assert.equal(wurfStand([w(0, 1, true)], [], t0 + 1000).liste[0].punkte, 5, "Eine laufende Wette zeigt, was sie bringen würde");
   // Ein gescannter Becher auf dem Kanal: Es zählen die Zeit des Dienstes und die Tischseite, mehr steht nicht drin
-  assert.deepEqual(tischEreignis(n({ art: "treffer", z: 5, zeit: 1, name: "x" }, 20), jetzt), { art: "treffer", zeit: sek - 20, z: 5, s: "" });
+  assert.deepEqual(tischEreignis(n({ art: "treffer", z: 5, zeit: 1, name: "x" }, 20), jetzt), { art: "treffer", zeit: sek - 20, z: 5, s: "", k: "" });
   assert.equal(tischEreignis(n({ art: "treffer" }, 13 * 3600), jetzt), null);
   assert.deepEqual(teamsStand([dabei("Cem", 30), n({ art: "treffer" }, 10)], jetzt).namen, ["Cem"], "Ein Treffer ist keine Anmeldung");
 
@@ -257,7 +257,7 @@ for (const stufe of Object.keys(STUFEN))
   const gespeichert = (name, mehr = {}) => ({ name, basis: 4, wetten: [], zuletzt: jetzt - 1000, ...mehr });
   const neu = { seit: jetzt - 1000, automat: { drehs: 0, punkte: 0, letzter: null }, karten: { punkte: 0, haende: 0, hand: null } }; // so fängt jedes Konto im Casino an
   assert.deepEqual(gueltigeKonten([gespeichert("Anna", { gemeldet: 3, wetten: [w(MIN, 2, false), w(0, 1, true)] }), gespeichert("Ben")], jetzt), [
-    { name: "Anna", basis: 4, zuletzt: jetzt - 1000, gemeldet: 3, wetten: [w(0, 1, true), w(MIN, 2, false)], roulette: [], naechster: [], ...neu }, { name: "Ben", basis: 4, zuletzt: jetzt - 1000, gemeldet: -1, wetten: [], roulette: [], naechster: [], ...neu }]);
+    { name: "Anna", basis: 4, zuletzt: jetzt - 1000, gemeldet: 3, wetten: [w(0, 1, true), w(MIN, 2, false)], roulette: [], naechster: [], sorte: [], ...neu }, { name: "Ben", basis: 4, zuletzt: jetzt - 1000, gemeldet: -1, wetten: [], roulette: [], naechster: [], sorte: [], ...neu }]);
   assert.deepEqual(gueltigeKonten([gespeichert("Anna"), gespeichert("anna"), gespeichert(" "), gespeichert("Alt", { zuletzt: jetzt - RUNDEN_DAUER }), gespeichert("Minus", { basis: -1 }),
     gespeichert("Krumm", { basis: 1.5 }), gespeichert(7), null, "x", gespeichert("Ohne", { wetten: "viele" }), { name: "Früher", punkte: 4, serie: 2, zuletzt: jetzt }], jetzt).map(k => k.name), ["Anna"]);
   assert.deepEqual(gueltigeKonten([gespeichert("Anna", { wetten: [w(0, 3, true), w(0, "1", true), w(0, [1], true), w(0, 1, "ja"), { t: "x", minuten: 1, ja: true }, null, 5, { ...w(0, 5, false), mehr: "<b>" }] })], jetzt)[0].wetten, [w(0, 5, false)]);
@@ -266,7 +266,7 @@ for (const stufe of Object.keys(STUFEN))
   assert.deepEqual(gueltigeKonten([gespeichert("Anna", { roulette: "viele" })], jetzt)[0].roulette, []);
   // Automat und Kartenspiel im Speicher: Brauchbares bleibt, Kaputtes fängt bei null an, ohne das Konto mitzureißen
   const voll = { seit: 77, automat: { drehs: 3, punkte: 11, letzter: [0, 4, 3], mehr: "<b>" }, karten: { punkte: 6, haende: 4, hand: { einsatz: 2, spieler: [11, 7], bank: [5], fertig: false, mehr: 1 } } };
-  assert.deepEqual(gueltigeKonten([gespeichert("Anna", voll)], jetzt)[0], { name: "Anna", basis: 4, zuletzt: jetzt - 1000, gemeldet: -1, wetten: [], roulette: [], naechster: [],
+  assert.deepEqual(gueltigeKonten([gespeichert("Anna", voll)], jetzt)[0], { name: "Anna", basis: 4, zuletzt: jetzt - 1000, gemeldet: -1, wetten: [], roulette: [], naechster: [], sorte: [],
     seit: 77, automat: { drehs: 3, punkte: 11, letzter: [0, 4, 3] }, karten: { punkte: 6, haende: 4, hand: { einsatz: 2, spieler: [11, 7], bank: [5], fertig: false } } });
   for (const automat of [null, "x", { drehs: -1, punkte: 0 }, { drehs: 1.5, punkte: 0 }, { drehs: 1 }]) assert.deepEqual(gueltigeKonten([gespeichert("Anna", { automat })], jetzt)[0].automat, neu.automat);
   for (const letzter of [[0, 1], [0, 1, 5], [0, 1, "2"], "012", null]) assert.equal(gueltigeKonten([gespeichert("Anna", { automat: { drehs: 1, punkte: 0, letzter } })], jetzt)[0].automat.letzter, null);
@@ -363,7 +363,7 @@ for (const stufe of Object.keys(STUFEN))
 
   // --- Spielstand: Ein Scan mit Tischseite ist ein Treffer des anderen Teams in dem Spiel, das gerade lief. bahn: A gegen D, dann B gegen C.
   const becher = (s, alter) => n({ art: "treffer", z: 1, ...(s && { s }) }, alter);
-  assert.deepEqual(tischEreignis(becher("b", 20), jetzt), { art: "treffer", zeit: sek - 20, z: 1, s: "b" });
+  assert.deepEqual(tischEreignis(becher("b", 20), jetzt), { art: "treffer", zeit: sek - 20, z: 1, s: "b", k: "" });
   for (const kaputt of ["c", "A", 1, null, ["a"]]) assert.equal(tischEreignis(n({ art: "treffer", s: kaputt }, 20), jetzt).s, "", `Tischseite ${JSON.stringify(kaputt)}`);
   const partie = [turnier(bahn, 100, 1), becher("b", 90), becher("b", 80), becher("a", 70), becher("", 65), turnier(setzeSieger(bahn, 0, 0, "A"), 60, 2), becher("a", 50), becher("b", 40)];
   const st = spielstand(partie, jetzt);
@@ -393,6 +393,32 @@ for (const stufe of Object.keys(STUFEN))
   const mitTipps = { ...neuesKonto("Anna", jetzt), naechster: [tipp(30, 1, 2), { ...tipp(5, 0), i: 2 }, { ...tipp(5, 0), plan: "" }, { ...tipp(5, 0), spiel: "x" }, { ...tipp(5, 0), fach: 3 }, { ...tipp(5, 0), t: "jetzt" }, null] };
   assert.deepEqual(gueltigeKonten([mitTipps], jetzt)[0].naechster, [tipp(30, 1, 2)], "Nur brauchbare Tipps überstehen das Speichern");
   assert.deepEqual(gueltigeKonten([{ ...neuesKonto("Alt", jetzt), naechster: undefined }], jetzt)[0].naechster, [], "Ein Konto von vor dieser Wette");
+
+  // --- Nächste Sorte: Der erste gescannte Becher mit Sorte nach dem Vorlauf entscheidet, ohne Turnier und egal sAuf welcher Seite.
+  assert.deepEqual(Object.keys(SORTE.punkte).sort(), Object.keys(KATEGORIEN).sort(), "Jede Sorte hat Punkte");
+  assert.deepEqual(Object.entries(SORTE.punkte).sort((x, y) => x[1] - y[1]).map(([k]) => k), [..."stck"].sort((x, y) => AUFBAU.join("").split(y).length - AUFBAU.join("").split(x).length), "Je seltener die Sorte im Dreieck, desto mehr Punkte");
+  const sFall = (k, alter, s) => n({ art: "treffer", z: 1, ...(k !== undefined && { k }), ...(s && { s }) }, alter);
+  assert.equal(tischEreignis(sFall("t", 20, "a"), jetzt).k, "t");
+  for (const kaputt of ["x", "st", "", 1, null, ["s"], "constructor"]) assert.equal(tischEreignis(sFall(kaputt, 20), jetzt).k, "", `Sorte ${JSON.stringify(kaputt)}`);
+  // Becher vor 100 s (Trickshot), vor 60 s ohne Sorte, vor 50 s (König), vor 20 s (Schluck)
+  const sFolge = sortenTreffer([sFall("s", 20), sFall("k", 50, "b"), sFall(undefined, 60), sFall("t", 100), n({ art: "leer" }, 55)], jetzt);
+  assert.deepEqual(sFolge, [{ zeit: (sek - 100) * 1000, k: "t" }, { zeit: (sek - 50) * 1000, k: "k" }, { zeit: (sek - 20) * 1000, k: "s" }], "Nur Becher mit Sorte, der Reihe nach");
+  // sAuf(alter, k): ein Tipp, dessen Vorlauf vor „alter“ Sekunden zu Ende war
+  const sAuf = (alter, k) => ({ t: (sek - alter) * 1000 - WETT_VORLAUF, k });
+  const sStand = sorteStand([sAuf(120, "t"), sAuf(70, "k"), sAuf(70, "s"), sAuf(50, "k"), sAuf(49, "s"), sAuf(10, "c")], sFolge);
+  assert.deepEqual(sStand.liste.map(w => [w.aus, w.gefallen, w.punkte, w.verteilen, w.trinken]), [
+    [true, "t", 3, 1, 0],            // Trickshot gesagt, Trickshot fällt
+    [true, "k", 10, 1, 0],           // der Becher ohne Sorte dazwischen entscheidet nichts
+    [false, "k", 0, 0, 1],           // Schluck gesagt, der Königsbecher fällt
+    [true, "k", 10, 1, 0],           // genau mit dem Ende des Vorlaufs gescannt: zählt
+    [true, "s", 2, 1, 0],            // eine Sekunde zu spät für den Königsbecher: Der nächste Becher zählt
+    [null, undefined, undefined, undefined, undefined], // noch kein Becher gefallen
+  ]);
+  assert.equal(sStand.punkte, 25);
+  assert.deepEqual(sorteStand([sAuf(-3, "s")], sFolge).liste[0].aus, null, "Im Vorlauf gescannt zählt nicht");
+  const sKonto = { ...neuesKonto("Anna", jetzt), sorte: [sAuf(5, "k"), { ...sAuf(5, "s"), k: "x" }, { ...sAuf(5, "s"), t: "jetzt" }, { k: "s" }, null, sAuf(30, "c")] };
+  assert.deepEqual(gueltigeKonten([sKonto], jetzt)[0].sorte, [sAuf(30, "c"), sAuf(5, "k")], "Nur ganze Tipps überstehen das Speichern, nach der Zeit sortiert");
+  assert.deepEqual(gueltigeKonten([{ ...neuesKonto("Alt", jetzt), sorte: undefined }], jetzt)[0].sorte, [], "Ein Konto von vor dieser Wette");
 
   // --- Siegerwette mit Quote: Es zählt der Stand in dem Moment, als gesetzt wurde
   assert.deepEqual([-5, -4, -3, -2, -1, 0, 1, 2, 5].map(siegQuote), [3, 3, 2, 2, 1, 1, 1, .5, .5]);

@@ -174,9 +174,10 @@ function tischEreignis(nachricht, jetzt) {
   try {
     if (!nachricht || nachricht.event !== "message" || typeof nachricht.id !== "string" || !Number.isFinite(nachricht.time) || !(nachricht.time * 1000 + RUNDEN_DAUER > jetzt)) return null;
     const inhalt = JSON.parse(nachricht.message), kopf = { art: inhalt.art, zeit: nachricht.time, z: Number.isFinite(inhalt.z) ? inhalt.z : 0 };
-    // „treffer“: Ein Becher wurde gescannt. Die Zeit des Dienstes zählt, s ist die Tischseite des Bechers (leer bei Stickern ohne Seite).
+    // „treffer“: Ein Becher wurde gescannt. Die Zeit des Dienstes zählt, s ist die Tischseite des Bechers (leer bei Stickern ohne Seite),
+    // k seine Sorte (leer bei Scans einer älteren Fassung der Seite).
     // „wetten-neu“: Der Spielleiter setzt die Wetten zurück.
-    if (inhalt.art === "treffer") return { ...kopf, s: gueltigeSeite(inhalt.s) };
+    if (inhalt.art === "treffer") return { ...kopf, s: gueltigeSeite(inhalt.s), k: gueltigeSorte(inhalt.k) };
     if (inhalt.art === "leer" || inhalt.art === "wetten-neu") return kopf;
     if (inhalt.art === "dabei" || inhalt.art === "raus") {
       const name = gueltigerName(inhalt.name);
@@ -265,7 +266,7 @@ function wurfStand(wetten, treffer, jetzt, basis = 0) {
 // Die Wettkonten dieses Handys aus dem Speicher: mehrere Namen, damit ein Handy für alle reicht. Nach zwölf Stunden Pause fängt jeder bei null an.
 // Ein leeres Konto. So fängt ein Name an, und so steht er wieder da, wenn der Spielleiter die Wetten zurücksetzt.
 function neuesKonto(name, jetzt, basis = 0, gemeldet = -1) {
-  return { name, basis, wetten: [], roulette: [], naechster: [], seit: jetzt, automat: { drehs: 0, punkte: 0, letzter: null }, karten: { punkte: 0, haende: 0, hand: null }, zuletzt: jetzt, gemeldet };
+  return { name, basis, wetten: [], roulette: [], naechster: [], sorte: [], seit: jetzt, automat: { drehs: 0, punkte: 0, letzter: null }, karten: { punkte: 0, haende: 0, hand: null }, zuletzt: jetzt, gemeldet };
 }
 function gueltigeKonten(wert, jetzt) {
   if (!Array.isArray(wert)) return [];
@@ -282,6 +283,7 @@ function gueltigeKonten(wert, jetzt) {
       naechster: (Array.isArray(k.naechster) ? k.naechster : []).filter(w => w && Number.isFinite(w.t) && typeof w.plan === "string" && PLAN_KENNUNG.test(w.plan)
         && typeof w.spiel === "string" && SPIEL_PLATZ.test(w.spiel) && (w.i === 0 || w.i === 1) && (w.fach === 1 || w.fach === 2))
         .map(w => ({ t: w.t, plan: w.plan, spiel: w.spiel, i: w.i, fach: w.fach })).sort((x, y) => x.t - y.t).slice(-600),
+      sorte: (Array.isArray(k.sorte) ? k.sorte : []).filter(w => w && Number.isFinite(w.t) && gueltigeSorte(w.k)).map(w => ({ t: w.t, k: w.k })).sort((x, y) => x.t - y.t).slice(-600),
       // Ohne gemerkten Zeitpunkt (Konto von vor dem Automaten) zählen die Scans ab der letzten Wette
       seit: Number.isFinite(k.seit) ? k.seit : k.zuletzt,
       automat: k.automat && typeof k.automat === "object" && zahl(k.automat.drehs) && zahl(k.automat.punkte) ? { drehs: k.automat.drehs, punkte: k.automat.punkte, letzter: walzen(k.automat.letzter) ? [...k.automat.letzter] : null } : { drehs: 0, punkte: 0, letzter: null },
@@ -550,4 +552,26 @@ function naechsterStand(wetten, treffer, t) {
   return { punkte, liste };
 }
 
-if (typeof module !== "undefined") module.exports = { zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, gueltigeSeite, seiteAusCode, laufendesSpiel, werferName, mitWerfer, spielstand, naechsterStand, NAECHSTER, siegQuote, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+// --- Nächste Sorte: Welche Sorte Becher fällt als Nächstes? Der erste gescannte Becher nach dem Vorlauf entscheidet, egal auf welcher Seite.
+// Braucht kein Turnier. Die Punkte folgen der Seltenheit im Dreieck: 4 Schluck, 3 Trickshot, 2 Duell, 1 Königsbecher.
+// shortcut: feste Punkte, auch wenn von einer Sorte kein Becher mehr steht. Die App weiß nicht sicher, welche Becher noch stehen (Karten stellen welche zurück).
+const SORTE = { punkte: { s: 2, t: 3, c: 5, k: 10 }, verteilen: 1, trinken: 1 };
+const gueltigeSorte = k => (typeof k === "string" && Object.hasOwn(SORTE.punkte, k) ? k : "");
+// Die gescannten Becher mit Sorte, der Reihe nach: [{ zeit in ms, k }]
+function sortenTreffer(nachrichten, jetzt) {
+  return nachrichten.map(n => tischEreignis(n, jetzt)).filter(e => e?.art === "treffer" && e.k).sort((a, b) => a.zeit - b.zeit || a.z - b.z).map(e => ({ zeit: e.zeit * 1000, k: e.k }));
+}
+// wetten = [{ t, k }], treffer aus sortenTreffer()
+function sorteStand(wetten, treffer) {
+  let punkte = 0;
+  const liste = wetten.map(w => {
+    const ab = w.t + WETT_VORLAUF, scan = treffer.find(x => x.zeit >= ab);
+    if (!scan) return { ...w, ab, aus: null };
+    const aus = scan.k === w.k;
+    if (aus) punkte += SORTE.punkte[w.k];
+    return { ...w, ab, aus, gefallen: scan.k, punkte: aus ? SORTE.punkte[w.k] : 0, verteilen: aus ? SORTE.verteilen : 0, trinken: aus ? 0 : SORTE.trinken };
+  });
+  return { punkte, liste };
+}
+
+if (typeof module !== "undefined") module.exports = { sorteStand, sortenTreffer, SORTE, gueltigeSorte, zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, gueltigeSeite, seiteAusCode, laufendesSpiel, werferName, mitWerfer, spielstand, naechsterStand, NAECHSTER, siegQuote, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
