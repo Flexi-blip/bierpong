@@ -418,14 +418,48 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 
 /* ---------- Wettbüro: ein Kasten pro Wetter, Ergebnisse als weiße Zettel, Gewinne in Ballfarbe ---------- */
 .wetter { position: relative; }
-.wetter h3 { padding-right: 2.5rem; overflow-wrap: anywhere; }
-.wetter > button { position: absolute; top: .15rem; right: .15rem; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: none; color: inherit; font: 400 1.5rem/1 system-ui, sans-serif; cursor: pointer; }
+.wetter h3 { overflow-wrap: anywhere; }
 .wetter .ergebnis, .wetter p { margin-bottom: .75rem; }
 .wetter .stufen:last-child, .wetter .spiel:last-child, .wetter p:last-child { margin-bottom: 0; }
 .wetter .laeuft { padding: .7rem .9rem; border: var(--linie); border-style: dashed; border-radius: .75rem; font-weight: 600; }
 .wetter .laeuft span { display: block; font: 800 1.6rem/1.2 var(--kopf); font-variant-numeric: tabular-nums; }
 .wetter .laeuft small { display: block; font-weight: 400; font-size: .9375rem; }
 .stufen.drei { grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .75rem; }
+/* --- Wettbüro: oben der Bereich (Kästen), darunter die Namen (Pillen) und die Spiele (Reiter mit Strich). Drei Formen für drei Dinge. */
+#wetten > header { padding-bottom: 0; }
+.wer { display: flex; gap: .4rem; margin: .9rem -1.25rem 0; padding: 0 1.25rem; overflow-x: auto; scrollbar-width: none; }
+.wer::-webkit-scrollbar { display: none; }
+.wer button { flex: none; min-height: 2.75rem; padding: .35rem .85rem; border: 0; border-radius: 1.375rem; background: none; box-shadow: inset 0 0 0 3px var(--weiss); color: var(--weiss); font: 700 1.0625rem/1.2 var(--kopf); text-align: left; cursor: pointer; }
+.wer button[aria-pressed="true"] { background: var(--weiss); box-shadow: none; color: var(--tinte); }
+.wer small { display: block; font: 400 .8125rem/1.2 system-ui, sans-serif; }
+.wer .plus { align-self: center; width: 2.75rem; height: 2.75rem; padding: 0; text-align: center; font: 400 1.6rem/1 system-ui, sans-serif; }
+#w-form { margin-top: .9rem; }
+#w-form .zeile { margin-bottom: .5rem; }
+#w-weg { width: auto; padding-inline: 0; }
+.reiter { display: flex; margin: .75rem -1.25rem 0; padding: 0 .6rem; }
+.reiter button { flex: 1 1 auto; min-height: 3rem; padding: .2rem .35rem 0; border: 0; border-bottom: 5px solid transparent; background: none; color: rgb(255 255 255 / .8); font: 800 1rem/1.1 var(--kopf); font-stretch: 85%; white-space: nowrap; cursor: pointer; }
+.reiter button[aria-pressed="true"] { color: var(--weiss); border-bottom-color: var(--ball); }
+.reiter .offen::after { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-left: .3rem; border-radius: 50%; background: var(--ball); vertical-align: .12em; } /* hier läuft eine Wette des gewählten Namens */
+#wetten > section > h3:not(:first-child) { margin-top: 1.25rem; }
+#wetten > section > .klein:last-child { margin-bottom: 0; }
+/* Sorte: ein Punkt in der Farbe des Bechers */
+.team.sorte span::before { content: ""; display: inline-block; width: .7rem; height: .7rem; margin-right: .4rem; border-radius: 50%; background: var(--farbe); box-shadow: 0 0 0 2px var(--weiss); } /* in der zweiten Zeile: Der Name braucht auf schmalen Handys die ganze Breite */
+.team.sorte { padding-inline: .7rem; }
+.stufen.zwei:has(.sorte) { gap: .5rem; }
+/* Der gewählte Name: seine Knöpfe, ohne Rahmen und zuerst. Die anderen Namen dieses Handys: je eine Zeile mit dem, was läuft oder zuletzt herauskam. */
+#wetten :is(#w-konten, #n-konten, #s-konten, #c-konten) { display: flex; flex-direction: column; }
+.wetter.ich { order: -1; margin-bottom: 1rem; padding: 0; border: 0; }
+.wetter.ich > h3:first-child { display: none; }
+.wetter.ich > .stufen + h3 { margin-top: 1.1rem; }
+.wetter:not(.ich) { display: grid; grid-template-columns: auto 1fr; gap: 0 .6rem; align-items: baseline; margin: 0; padding: .55rem 0; border: 0; border-top: 1px solid rgb(255 255 255 / .35); border-radius: 0; }
+.wetter:not(.ich) > :not(h3:first-child, .laeuft, .ergebnis) { display: none; }
+.wetter:not(.ich):not(:has(> .laeuft, > .ergebnis)) { display: none; }
+.wetter:not(.ich) > h3 { margin: 0; font-size: 1rem; }
+.wetter:not(.ich) > .laeuft { margin: 0; padding: 0; border: 0; font-weight: 400; }
+.wetter:not(.ich) > .laeuft :is(span, small) { display: inline; margin-left: .3em; font: inherit; }
+.wetter:not(.ich) > .laeuft span:has(+ small)::after { content: "."; }
+.wetter:not(.ich) > .ergebnis { margin: 0; }
+.wetter:not(.ich) > .ergebnis li { margin: 0; padding: 0; background: none; color: inherit; font-weight: 400; }
 .stufen.fuenf { grid-template-columns: repeat(5, 1fr); gap: .5rem; }
 .stufen.drei .team, .stufen.fuenf .team { padding-inline: .25rem; text-align: center; }
 .stufen.fuenf .team[aria-pressed="true"]::before { content: none; } /* für den Haken ist kein Platz, die weiße Fläche zeigt die Wahl */
@@ -446,10 +480,9 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .stufen.drei .team.f-gruen { background: var(--platte-tief); }
 .verlauf:empty, #c-konten:empty { display: none; }
 /* Wetten und Casino: zwei Reiter im Kopf der Seite */
-#w-reiter { margin: 1rem 0 0; gap: .5rem; }
+#w-reiter { margin: 0; gap: .5rem; }
 #w-reiter .team { text-align: center; }
 #w-reiter .team[aria-pressed="true"]::before { content: none; }
-#c-wer-zeile select { margin-bottom: 0; }
 /* Automat: drei Walzen */
 .walzen { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: 1rem; }
 .walzen span { display: grid; place-items: center; aspect-ratio: 1; border-radius: .75rem; background: var(--weiss); box-shadow: inset 0 -.5rem .8rem -.4rem rgb(0 0 0 / .35), inset 0 .5rem .8rem -.4rem rgb(0 0 0 / .35); font-size: clamp(2.25rem, 13vw, 3.5rem); line-height: 1; }
@@ -467,7 +500,7 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 .becher.gemischt { animation: platsch .4s; }
 @media (prefers-reduced-motion: reduce) { .rad { transition: none; } }
 .ergebnis, .wettliste, .rang { margin: 0 0 1rem; padding: 0; list-style: none; }
-.ergebnis:empty, .wettliste:empty, .rang:empty, #w-sieg-hinweis:empty, #w-konten:empty, #w-treffer:empty, #n-hinweis:empty, #n-konten:empty, #n-regel:empty { display: none; }
+.ergebnis:empty, .wettliste:empty, .rang:empty, #w-sieg-hinweis:empty, #w-konten:empty, #w-treffer:empty, #n-hinweis:empty, #n-konten:empty, #n-regel:empty, #s-konten:empty, #s-regel:empty, #w-unter:empty { display: none; }
 /* Der Spielstand: die Teams links und rechts, die Treffer groß in der Mitte */
 /* Anzeigetafel: je Team eine Zeile, der Name links, die Treffer rechts. So passt auch ein langer Teamname. */
 .stand { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .4rem 1rem; margin-bottom: 1rem; padding: .8rem 1rem; border: var(--linie); border-radius: .75rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 100%; hyphens: auto; overflow-wrap: anywhere; }
@@ -477,6 +510,7 @@ h3 { margin: 0 0 .6rem; font: 800 1.125rem/1.2 var(--kopf); font-stretch: 108%; 
 #t-baum .tore { position: absolute; top: .45rem; right: .5rem; font: 800 1.0625rem/1.2 var(--kopf); font-stretch: 100%; font-variant-numeric: tabular-nums; }
 .ergebnis li { margin-bottom: .5rem; padding: .7rem .9rem; border-radius: .75rem; background: var(--weiss); color: var(--tinte); font-weight: 600; overflow-wrap: anywhere; }
 .ergebnis li.gut { background: var(--ball); }
+#w-setzen { margin-bottom: 1.25rem; }
 .wettspiel { margin-bottom: 1.5rem; }
 .wettspiel .knopf { margin-bottom: .75rem; }
 .wettliste li { padding: .35rem 0; border-top: 1px solid rgb(255 255 255 / .35); overflow-wrap: anywhere; }

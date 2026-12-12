@@ -117,22 +117,56 @@
 <main id="wetten" class="platte" hidden>
   <header>
     <h1 id="w-titel">Wettbüro</h1>
-    <p>Für alle, die gerade nicht werfen.</p>
     <div id="w-reiter" class="stufen zwei" role="group" aria-label="Bereich">
       <button class="team" type="button" data-zu="wetten">Wetten</button>
       <button class="team" type="button" data-zu="casino">Casino</button>
     </div>
+    <div id="w-namen" class="wer" role="group" aria-label="Wer wettet"></div>
+    <form id="w-form">
+      <label for="w-name" id="w-name-titel">Wer wettet auf diesem Handy?</label>
+      <div class="zeile">
+        <input id="w-name" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-describedby="w-fehler">
+        <button class="knopf">Hinzufügen</button>
+      </div>
+      <p id="w-fehler" class="fehler" role="alert"></p>
+      <button id="w-weg" class="knopf text" type="button"></button>
+    </form>
+    <div id="w-unter" class="reiter" role="group" aria-label="Spiel"></div>
   </header>
-  <form id="w-form">
-    <label for="w-name" id="w-name-titel">Wer wettet auf diesem Handy?</label>
-    <div class="zeile">
-      <input id="w-name" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-describedby="w-fehler">
-      <button class="knopf">Hinzufügen</button>
+  <section data-reiter="wetten" data-unter="treffer" aria-label="Treffer-Wette">
+    <p id="w-leer">Erst oben einen Namen eintragen.</p>
+    <div id="w-konten"></div>
+    <p id="w-treffer" class="klein" role="status"></p>
+    <p id="w-regel" class="klein"></p>
+  </section>
+  <section data-reiter="wetten" data-unter="naechster" aria-label="Nächster Becher" hidden>
+    <h3>Welches Team trifft?</h3>
+    <p id="n-stand" class="stand" hidden></p>
+    <p id="n-hinweis" role="status"></p>
+    <div id="n-konten"></div>
+    <p id="n-regel" class="klein"></p>
+    <h3>Welche Sorte fällt?</h3>
+    <div id="s-konten"></div>
+    <p id="s-regel" class="klein"></p>
+  </section>
+  <section data-reiter="wetten" data-unter="sieger" aria-label="Siegerwette" hidden>
+    <p id="w-sieg-hinweis" role="status"></p>
+    <div id="w-setzen" hidden>
+      <h3 id="w-einsatz-titel">Einsatz in Schlücken</h3>
+      <div id="w-einsatz" class="stufen fuenf" role="group" aria-labelledby="w-einsatz-titel"></div>
+      <p class="klein">Gesetzt ist gesetzt. Verliert dein Team, trinkst du den Einsatz.</p>
     </div>
-    <p id="w-fehler" class="fehler" role="alert"></p>
-  </form>
-  <section data-reiter="casino" aria-labelledby="c-titel" hidden>
-    <h2 id="c-titel">Roulette</h2>
+    <div id="w-spiele"></div>
+    <p id="w-status" class="fehler" role="alert"></p>
+  </section>
+  <section data-reiter="wetten" data-unter="rang" aria-label="Wettkönig" hidden>
+    <p id="w-rang-leer">Noch keine Punkte.</p>
+    <ol id="w-rang" class="rang"></ol>
+    <button id="w-melden" class="knopf leise" type="button">Punkte für alle eintragen</button>
+    <p id="w-melde-status" class="fehler" role="alert"></p>
+    <p class="klein">Am Ende verteilt der Erste 5 Schlücke, der Letzte trinkt 3.</p>
+  </section>
+  <section data-reiter="casino" data-unter="roulette" aria-label="Roulette" hidden>
     <p>Jeder gescannte Becher dreht den Kessel.</p>
     <div class="kessel">
       <div id="c-rad" class="rad still" aria-hidden="true"></div>
@@ -142,12 +176,7 @@
     <div id="c-konten"></div>
     <p id="c-regel" class="klein"></p>
   </section>
-  <div id="c-wer-zeile" hidden>
-    <label for="c-wer">Wer spielt?</label>
-    <select id="c-wer"></select>
-  </div>
-  <section data-reiter="casino" aria-labelledby="a-titel" hidden>
-    <h2 id="a-titel">Automat</h2>
+  <section data-reiter="casino" data-unter="automat" aria-label="Automat" hidden>
     <p>Jeder gescannte Becher bringt einen Dreh.</p>
     <div id="a-walzen" class="walzen" role="img" aria-label="Noch nicht gedreht"><span></span><span></span><span></span></div>
     <ul id="a-ergebnis" class="ergebnis" role="status"></ul>
@@ -155,52 +184,11 @@
     <p id="a-frei" class="klein" role="status"></p>
     <p id="a-regel" class="klein"></p>
   </section>
-  <section data-reiter="casino" aria-labelledby="b-titel" hidden>
-    <h2 id="b-titel">17 und 4</h2>
+  <section data-reiter="casino" data-unter="karten" aria-label="17 und 4" hidden>
     <p>Näher an 21 als die Bank, ohne drüber zu kommen.</p>
     <div id="b-tisch"></div>
     <p id="b-frei" class="klein" role="status"></p>
     <p id="b-regel" class="klein"></p>
-  </section>
-  <section data-reiter="wetten" aria-labelledby="w-wurf-titel">
-    <h2 id="w-wurf-titel">Treffer-Wette</h2>
-    <p>Fällt gleich ein Becher? Jeder gescannte Becher zählt als Treffer.</p>
-    <p id="w-leer">Erst oben einen Namen eintragen.</p>
-    <div id="w-konten"></div>
-    <p id="w-treffer" class="klein" role="status"></p>
-    <p id="w-regel" class="klein"></p>
-  </section>
-  <section data-reiter="wetten" aria-labelledby="n-titel">
-    <h2 id="n-titel">Nächster Treffer</h2>
-    <p>Welches Team trifft als Nächstes? Der nächste gescannte Becher entscheidet.</p>
-    <p id="n-stand" class="stand" hidden></p>
-    <p id="n-hinweis" role="status"></p>
-    <div id="n-konten"></div>
-    <p id="n-regel" class="klein"></p>
-  </section>
-  <section data-reiter="wetten" aria-labelledby="w-sieg-titel">
-    <h2 id="w-sieg-titel">Siegerwette</h2>
-    <p>Setz Schlücke auf ein Team. Gewinnt es, verteilst du sie. Verliert es, trinkst du sie. Gesetzt ist gesetzt.</p>
-    <p class="klein">Liegt dein Team beim Setzen hinten, zählt der Gewinn mehr. Liegt es vorn, weniger.</p>
-    <p id="w-sieg-hinweis" role="status"></p>
-    <div id="w-setzen" hidden>
-      <div id="w-wer-zeile">
-        <label for="w-wer">Wer setzt?</label>
-        <select id="w-wer"></select>
-      </div>
-      <h3 id="w-einsatz-titel">Einsatz in Schlücken</h3>
-      <div id="w-einsatz" class="stufen fuenf" role="group" aria-labelledby="w-einsatz-titel"></div>
-    </div>
-    <div id="w-spiele"></div>
-    <p id="w-status" class="fehler" role="alert"></p>
-  </section>
-  <section aria-labelledby="w-rang-titel">
-    <h2 id="w-rang-titel">Wettkönig</h2>
-    <p id="w-rang-leer">Noch keine Punkte.</p>
-    <ol id="w-rang" class="rang"></ol>
-    <button id="w-melden" class="knopf leise" type="button">Punkte für alle eintragen</button>
-    <p id="w-melde-status" class="fehler" role="alert"></p>
-    <p class="klein">Am Ende verteilt der Erste 5 Schlücke, der Letzte trinkt 3.</p>
   </section>
 </main>
 

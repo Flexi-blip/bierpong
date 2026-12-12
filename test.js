@@ -1,7 +1,7 @@
 // Selbsttest für Karten und Spiellogik. Aufruf: node test.js
 const assert = require("node:assert/strict");
 const { KATEGORIEN, AUFBAU, TEAMNAMEN, SEITEN } = require("./karten.js");
-const { sorteStand, sortenTreffer, SORTE, gueltigeSorte, zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, spielstand, naechsterStand, NAECHSTER, siegQuote } = require("./logik.js");
+const { schluckZahl, sorteStand, sortenTreffer, SORTE, gueltigeSorte, zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, kategorieAusCode, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, spielstand, naechsterStand, NAECHSTER, siegQuote } = require("./logik.js");
 
 // Karten: jede Kategorie hat gültige, eindeutige Karten
 assert.deepEqual(Object.keys(KATEGORIEN), ["s", "t", "c", "k"], "Die Kürzel stecken in den QR-Codes");
@@ -407,14 +407,15 @@ for (const stufe of Object.keys(STUFEN))
   const sAuf = (alter, k) => ({ t: (sek - alter) * 1000 - WETT_VORLAUF, k });
   const sStand = sorteStand([sAuf(120, "t"), sAuf(70, "k"), sAuf(70, "s"), sAuf(50, "k"), sAuf(49, "s"), sAuf(10, "c")], sFolge);
   assert.deepEqual(sStand.liste.map(w => [w.aus, w.gefallen, w.punkte, w.verteilen, w.trinken]), [
-    [true, "t", 3, 1, 0],            // Trickshot gesagt, Trickshot fällt
-    [true, "k", 10, 1, 0],           // der Becher ohne Sorte dazwischen entscheidet nichts
+    [true, "t", 3, 2, 0],            // Trickshot gesagt, Trickshot fällt
+    [true, "k", 10, 5, 0],           // der Becher ohne Sorte dazwischen entscheidet nichts
     [false, "k", 0, 0, 1],           // Schluck gesagt, der Königsbecher fällt
-    [true, "k", 10, 1, 0],           // genau mit dem Ende des Vorlaufs gescannt: zählt
+    [true, "k", 10, 5, 0],           // genau mit dem Ende des Vorlaufs gescannt: zählt
     [true, "s", 2, 1, 0],            // eine Sekunde zu spät für den Königsbecher: Der nächste Becher zählt
     [null, undefined, undefined, undefined, undefined], // noch kein Becher gefallen
   ]);
   assert.equal(sStand.punkte, 25);
+  assert.deepEqual(["entspannt", "normal", "eskalativ"].map(s => [1, 3, 4].map(z => schluckZahl(z, s))), [[1, 2, 2], [1, 3, 4], [2, 6, 8]], "Schlücke nach Härtegrad, wie auf den Karten");
   assert.deepEqual(sorteStand([sAuf(-3, "s")], sFolge).liste[0].aus, null, "Im Vorlauf gescannt zählt nicht");
   const sKonto = { ...neuesKonto("Anna", jetzt), sorte: [sAuf(5, "k"), { ...sAuf(5, "s"), k: "x" }, { ...sAuf(5, "s"), t: "jetzt" }, { k: "s" }, null, sAuf(30, "c")] };
   assert.deepEqual(gueltigeKonten([sKonto], jetzt)[0].sorte, [sAuf(30, "c"), sAuf(5, "k")], "Nur ganze Tipps überstehen das Speichern, nach der Zeit sortiert");

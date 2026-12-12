@@ -78,12 +78,10 @@ const STUFEN = {
 };
 // Die Stufe kommt aus dem Netz oder aus dem Speicher des Handys: Unbekanntes zählt als normal.
 const gueltigeStufe = wert => typeof wert === "string" && Object.hasOwn(STUFEN, wert) ? wert : "normal";
+// So viele Schlücke sind es beim Härtegrad der Runde. Aufrunden: aus 3 Schlücken werden entspannt 2, nie 0.
+const schluckZahl = (zahl, stufe) => Math.max(1, Math.ceil(zahl * STUFEN[gueltigeStufe(stufe)].faktor));
 function kartenText(text, stufe) {
-  const { faktor } = STUFEN[gueltigeStufe(stufe)];
-  return text.replace(/\{(\d+)\}/g, (_, zahl) => {
-    const n = Math.max(1, Math.ceil(zahl * faktor)); // aufrunden: aus 3 Schlücken werden entspannt 2, nie 0
-    return n === 1 ? "einen Schluck" : n + " Schlücke";
-  });
+  return text.replace(/\{(\d+)\}/g, (_, zahl) => { const n = schluckZahl(zahl, stufe); return n === 1 ? "einen Schluck" : n + " Schlücke"; });
 }
 
 // --- Runde: Der Spielleiter stellt den Härtegrad für alle ein. Der Stand kommt aus dem Netz oder aus dem Speicher des Handys.
@@ -553,9 +551,9 @@ function naechsterStand(wetten, treffer, t) {
 }
 
 // --- Nächste Sorte: Welche Sorte Becher fällt als Nächstes? Der erste gescannte Becher nach dem Vorlauf entscheidet, egal auf welcher Seite.
-// Braucht kein Turnier. Die Punkte folgen der Seltenheit im Dreieck: 4 Schluck, 3 Trickshot, 2 Duell, 1 Königsbecher.
+// Braucht kein Turnier. Punkte und Schlücke folgen der Seltenheit im Dreieck: 4 Schluck, 3 Trickshot, 2 Duell, 1 Königsbecher.
 // shortcut: feste Punkte, auch wenn von einer Sorte kein Becher mehr steht. Die App weiß nicht sicher, welche Becher noch stehen (Karten stellen welche zurück).
-const SORTE = { punkte: { s: 2, t: 3, c: 5, k: 10 }, verteilen: 1, trinken: 1 };
+const SORTE = { punkte: { s: 2, t: 3, c: 5, k: 10 }, verteilen: { s: 1, t: 2, c: 3, k: 5 }, trinken: 1 };
 const gueltigeSorte = k => (typeof k === "string" && Object.hasOwn(SORTE.punkte, k) ? k : "");
 // Die gescannten Becher mit Sorte, der Reihe nach: [{ zeit in ms, k }]
 function sortenTreffer(nachrichten, jetzt) {
@@ -569,9 +567,9 @@ function sorteStand(wetten, treffer) {
     if (!scan) return { ...w, ab, aus: null };
     const aus = scan.k === w.k;
     if (aus) punkte += SORTE.punkte[w.k];
-    return { ...w, ab, aus, gefallen: scan.k, punkte: aus ? SORTE.punkte[w.k] : 0, verteilen: aus ? SORTE.verteilen : 0, trinken: aus ? 0 : SORTE.trinken };
+    return { ...w, ab, aus, gefallen: scan.k, punkte: aus ? SORTE.punkte[w.k] : 0, verteilen: aus ? SORTE.verteilen[w.k] : 0, trinken: aus ? 0 : SORTE.trinken };
   });
   return { punkte, liste };
 }
 
-if (typeof module !== "undefined") module.exports = { sorteStand, sortenTreffer, SORTE, gueltigeSorte, zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, gueltigeSeite, seiteAusCode, laufendesSpiel, werferName, mitWerfer, spielstand, naechsterStand, NAECHSTER, siegQuote, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };
+if (typeof module !== "undefined") module.exports = { schluckZahl, sorteStand, sortenTreffer, SORTE, gueltigeSorte, zieheKarte, mischen, mischeAufbau, gueltigerAufbau, neuesTurnier, rundenAnzahl, paarung, sieger, zufluss, setzeSieger, STUFEN, gueltigeStufe, kartenText, LOBBY_ZEICHEN, gueltigeLobby, neueLobby, lobbyAusCode, leiterAusCode, gueltigeSeite, seiteAusCode, laufendesSpiel, werferName, mitWerfer, spielstand, naechsterStand, NAECHSTER, siegQuote, qrBild, RUNDEN_DAUER, gueltigeRunde, neuereRunde, rundeAusAntwort, NAME_LAENGE, TEAMNAME_LAENGE, SPIELER_MAX, gueltigerName, gueltigesTurnier, tischEreignis, teamsStand, turnierStand, EINSATZ_MAX, WETTER_MAX, WETT_ZEITEN, WETT_VORLAUF, WETT_KARENZ, serienFach, wurfStand, neuesKonto, gueltigeKonten, wettenNeu, KESSEL, kesselFarbe, kesselZahl, FELDER, rouletteStand, kesselSchritt, WALZE, automatDreh, automatGewinn, automatFrei, kartenFrei, BLATT, BLATT_FARBEN, KARTEN_EINSATZ_MAX, spielkarte, handWert, bankSpielt, handAusgang, zweiAsse, HAND_ZAHLT, wettAusgang, wettStand, teamAnzahl, losen, teamName, teamTeile, kategorieAusCode, abwurf, ballSchritt, landung, abprall };

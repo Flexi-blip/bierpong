@@ -878,6 +878,8 @@ function wettenStarten() {
   const bekannt = new Map(), auswahl = {}, gefeiert = new Set(); // Nachrichten vom Kanal, angetipptes Team pro Spiel, schon bejubelte Gewinne
   // Konten und Wetten liegen nur auf diesem Handy. Mehrere Namen, damit ein Handy für alle reicht.
   let konten = gueltigeKonten(lies(KEY), Date.now()), einsatz = 2, beschaeftigt = false, bild = "";
+  // Ein Name gilt für alle Wetten und das Casino. Von den anderen Namen dieses Handys steht nur da, was bei ihnen läuft oder herauskam.
+  let wer = lies("bierpong-wer"), formOffen = false;
   // Die Zeiten aller gescannten Becher, die dieses Handy kennt. Sie bleiben gespeichert, damit alte Wetten gleich abgerechnet bleiben.
   const gemerkt = lies(TREFFER), treffer = new Set(Array.isArray(gemerkt) ? gemerkt.filter(z => Number.isFinite(z) && z > Date.now() - 2 * RUNDEN_DAUER) : []);
   // Lag das Handy in der Tasche, fehlen ihm kurz die Scans von unterwegs. Bis sie nachgelesen sind, gilt keine Wette als abgelaufen.
@@ -893,10 +895,12 @@ function wettenStarten() {
   // Spielstand und Plan von jetzt, aus den Nachrichten des Kanals. malen() rechnet beides neu.
   let spielJetzt = { treffer: [], stand: new Map() }, planJetzt = null;
   const naechsterVon = konto => naechsterStand(konto.naechster, spielJetzt.treffer, planJetzt);
-  const punkteVon = konto => standVon(konto).punkte + rouletteVon(konto).punkte + naechsterVon(konto).punkte + konto.automat.punkte + konto.karten.punkte;
+  let sortenJetzt = [];
+  const sorteVon = konto => sorteStand(konto.sorte, sortenJetzt);
+  const punkteVon = konto => standVon(konto).punkte + rouletteVon(konto).punkte + naechsterVon(konto).punkte + sorteVon(konto).punkte + konto.automat.punkte + konto.karten.punkte;
   const quote = fach => ({ .5: "halb", 2: "doppelt", 3: "dreifach" })[fach];
-  // Automat und 17 und 4 spielt, wer unter „Wer spielt?“ gewählt ist
-  const spieler = () => konten.find(k => k.name === $("c-wer").value) ?? konten[0];
+  // Der gewählte Name: Für ihn gelten die Knöpfe in allen Reitern, auch Automat und 17 und 4
+  const spieler = () => konten.find(k => k.name === wer) ?? konten[0];
   const ansage = zahl => zahl === 0 ? "Null" : zahl + (kesselFarbe(zahl) === "rot" ? " Rot" : " Schwarz");
   const wartet = ab => Date.now() < ab ? `Zählt in ${Math.ceil((ab - Date.now()) / 1000)} s` : "Der nächste Becher entscheidet.";
   const punkteText = n => n === 1 ? "1 Punkt" : n + " Punkte", schluecke = n => n === 1 ? "1 Schluck" : n + " Schlücke";
@@ -912,19 +916,17 @@ function wettenStarten() {
       : `Verloren: ${w.ja ? `In ${dauer(w.minuten)} ist kein Becher gefallen` : "Es ist ein Becher gefallen"}. Trink ${n(w.trinken)}.`;
   }
 
+  // Der Kasten des gewählten Namens zeigt die Knöpfe, die der anderen nur Lauf und Ergebnis (.wetter in stil.css)
+  const kasten = konto => "mannschaft wetter" + (konto === spieler() ? " ich" : "");
   function kontoKasten(konto, i) {
-    const stand = standVon(konto), letzte = stand.liste.at(-1), laeuft = letzte?.aus === null, fach = serienFach(stand.serie);
-    const weg = el("button", { type: "button", "aria-label": konto.name + " entfernen" }, "×");
-    weg.onclick = () => {
-      if (!confirm(`${konto.name} entfernen? Nicht eingetragene Punkte sind dann weg.`)) return;
-      setze(konten.filter(k => k.name !== konto.name));
-      malen("#w-name");
-    };
+    const stand = standVon(konto), letzte = stand.liste.at(-1), laeuft = letzte?.aus === null, fach = serienFach(stand.serie), n = zahl => kartenText(`{${zahl}}`, runde.stufe);
     // Ein Tipp setzt die Wette. Danach braucht das Handy niemanden mehr: Der nächste gescannte Becher oder die Uhr entscheidet.
-    const reihe = (ja, titel) => [el("p", { class: "klein", id: `w-art-${i}-${ja}` }, titel), el("div", { class: "stufen drei", role: "group", "aria-labelledby": `w-art-${i}-${ja}` },
+    // Auf dem Knopf steht, was es zu verteilen gibt: Es geht um die Schlücke, die Punkte zählen nur für den Wettkönig (Felix am 12.12.2026).
+    const reihe = (ja, titel) => [el("h3", { id: `w-art-${i}-${ja}` }, titel), el("div", { class: "stufen drei", role: "group", "aria-labelledby": `w-art-${i}-${ja}` },
       ...Object.entries(WETT_ZEITEN).map(([minuten, zeit]) => {
-        const knopf = el("button", { type: "button", class: "team", "data-f": `wette-${i}-${ja}-${minuten}`, "aria-label": `${titel} ${dauer(Number(minuten))}: ${punkteText(zeit[ja ? "ja" : "nein"][0] * fach)}` },
-          minuten + " Min.", el("span", {}, punkteText(zeit[ja ? "ja" : "nein"][0] * fach)));
+        const gewinn = zeit[ja ? "ja" : "nein"][1] * fach;
+        const knopf = el("button", { type: "button", class: "team", "data-f": `wette-${i}-${ja}-${minuten}`, "aria-label": `${titel} ${dauer(Number(minuten))}: verteile ${n(gewinn)}` },
+          minuten + " Min.", el("span", {}, "verteile " + schluckZahl(gewinn, runde.stufe)));
         knopf.onclick = () => {
           aendere(konto.name, { wetten: [...konto.wetten, { t: Date.now(), minuten: Number(minuten), ja }], zuletzt: Date.now() });
           brummen(25);
@@ -932,21 +934,22 @@ function wettenStarten() {
         };
         return knopf;
       }))];
-    return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name), weg,
-      el("p", { class: "klein" }, punkteText(punkteVon(konto)) + (stand.serie ? `, Serie ${stand.serie}.` + (fach > 1 ? ` Der nächste Gewinn zählt ${mal(fach)}.` : "") : "")),
-      ...(laeuft ? [el("p", { class: "laeuft", "data-f": "laeuft-" + i, tabindex: "-1" }, `${letzte.ja ? "Ein Becher fällt" : "Kein Becher fällt"} in ${dauer(letzte.minuten)}. Bringt ${punkteText(letzte.punkte)}.`,
+    return el("section", { class: kasten(konto) }, el("h3", {}, konto.name),
+      ...(laeuft ? [el("p", { class: "laeuft", "data-f": "laeuft-" + i, tabindex: "-1" }, `${letzte.ja ? "Ein Becher fällt" : "Kein Becher fällt"} in ${dauer(letzte.minuten)}. Stimmt das, verteilst du ${n(WETT_ZEITEN[letzte.minuten][letzte.ja ? "ja" : "nein"][1] * letzte.fach)}.`,
           el("span", { "data-ab": letzte.ab, "data-bis": letzte.bis }, uhr(letzte, Date.now())))]
-        : [...(letzte ? [el("ul", { class: "ergebnis" }, el("li", letzte.aus ? { class: "gut" } : {}, satz(letzte)))] : []), ...reihe(true, "Ein Becher fällt in"), ...reihe(false, "Kein Becher fällt in")]));
+        : [...(letzte ? [el("ul", { class: "ergebnis" }, el("li", letzte.aus ? { class: "gut" } : {}, satz(letzte)))] : []),
+          ...(stand.serie ? [el("p", { class: "klein" }, `Serie ${stand.serie}.` + (fach > 1 ? ` Der nächste Gewinn zählt ${mal(fach)}.` : ""))] : []),
+          ...reihe(true, "Ein Becher fällt in"), ...reihe(false, "Kein Becher fällt in")]));
   }
 
   // --- Nächster Treffer: Ein Tipp auf das Team, das als Nächstes trifft. Der nächste gescannte Becher mit Tischseite entscheidet.
   function naechsterKasten(konto, i, lauf, tore) {
     const letzte = naechsterVon(konto).liste.at(-1), n = zahl => kartenText(`{${zahl}}`, runde.stufe), kurz = j => teamTeile(lauf.teams[j])[0];
-    if (letzte && letzte.aus === null && !letzte.verfallen) return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name),
+    if (letzte && letzte.aus === null && !letzte.verfallen) return el("section", { class: kasten(konto) }, el("h3", {}, konto.name),
       el("p", { class: "laeuft", "data-f": "naechster-" + i, tabindex: "-1" }, "Trifft als Nächstes", el("span", {}, kurz(letzte.i)), el("small", { "data-ab": letzte.ab }, wartet(letzte.ab))));
     const knoepfe = [0, 1].map(j => {
       const fach = tore[j] < tore[1 - j] ? 2 : 1; // wer auf den Rückstand setzt, gewinnt doppelt
-      const knopf = el("button", { type: "button", class: "team", "data-f": `naechster-${i}-${j}` }, kurz(j), el("span", {}, punkteText(NAECHSTER.punkte * fach)));
+      const knopf = el("button", { type: "button", class: "team", "data-f": `naechster-${i}-${j}` }, kurz(j), el("span", {}, "verteile " + n(NAECHSTER.verteilen * fach)));
       knopf.onclick = () => {
         aendere(konto.name, { naechster: [...konto.naechster, { t: Date.now(), plan: planJetzt.id, spiel: lauf.r + "-" + lauf.m, i: j, fach }], zuletzt: Date.now() });
         brummen(25);
@@ -954,11 +957,33 @@ function wettenStarten() {
       };
       return knopf;
     });
-    return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name),
+    return el("section", { class: kasten(konto) }, el("h3", {}, konto.name),
       ...(letzte?.verfallen ? [el("p", { class: "klein" }, "Das Spiel war vorbei, bevor ein Becher fiel. Die Wette ist verfallen.")]
         : letzte ? [el("ul", { class: "ergebnis" }, el("li", letzte.aus ? { class: "gut" } : {},
           letzte.aus ? `Gewonnen: Dein Team hat getroffen. Verteile ${n(letzte.verteilen)}. +${punkteText(letzte.punkte)}.` : `Verloren: Das andere Team hat getroffen. Trink ${n(letzte.trinken)}.`))] : []),
       el("div", { class: "spiel", role: "group", "aria-label": `Wer trifft als Nächstes, ${konto.name}?` }, ...knoepfe));
+  }
+
+  // --- Nächste Sorte: Ein Tipp auf die Sorte des nächsten gescannten Bechers. Braucht kein Turnier.
+  function sorteKasten(konto, i) {
+    const letzte = sorteVon(konto).liste.at(-1), n = zahl => kartenText(`{${zahl}}`, runde.stufe), name = k => k === "k" ? "König" : KATEGORIEN[k].name;
+    const gefallen = k => k === "k" ? "Der Königsbecher ist gefallen" : `Ein ${KATEGORIEN[k].name}-Becher ist gefallen`;
+    if (letzte?.aus === null) return el("section", { class: kasten(konto) }, el("h3", {}, konto.name),
+      el("p", { class: "laeuft", "data-f": "sorte-" + i, tabindex: "-1" }, "Fällt als Nächstes", el("span", {}, name(letzte.k)), el("small", { "data-ab": letzte.ab }, wartet(letzte.ab))));
+    const knoepfe = Object.keys(SORTE.punkte).map(k => {
+      const knopf = el("button", { type: "button", class: "team sorte " + k, "data-f": `sorte-${i}-${k}`, "aria-label": `${name(k)}: verteile ${n(SORTE.verteilen[k])}` },
+        name(k), el("span", {}, "verteile " + schluckZahl(SORTE.verteilen[k], runde.stufe)));
+      knopf.onclick = () => {
+        aendere(konto.name, { sorte: [...konto.sorte, { t: Date.now(), k }], zuletzt: Date.now() });
+        brummen(25);
+        malen(`[data-f="sorte-${i}"]`);
+      };
+      return knopf;
+    });
+    return el("section", { class: kasten(konto) }, el("h3", {}, konto.name),
+      ...(letzte ? [el("ul", { class: "ergebnis" }, el("li", letzte.aus ? { class: "gut" } : {},
+        letzte.aus ? `Gewonnen: ${gefallen(letzte.gefallen)}. Verteile ${n(letzte.verteilen)}. +${punkteText(letzte.punkte)}.` : `Verloren: ${gefallen(letzte.gefallen)}. Trink ${n(letzte.trinken)}.`))] : []),
+      el("div", { class: "stufen zwei", role: "group", "aria-label": `Welche Sorte fällt als Nächstes, ${konto.name}?` }, ...knoepfe));
   }
 
   // --- Casino: Roulette. Der Kessel ist für alle derselbe, gesetzt wird pro Name.
@@ -979,11 +1004,11 @@ function wettenStarten() {
   function casinoKasten(konto, i) {
     const letzte = rouletteVon(konto).liste.at(-1), n = zahl => kartenText(`{${zahl}}`, runde.stufe);
     // Ein Tipp setzt, danach entscheidet der nächste gescannte Becher
-    if (letzte?.aus === null) return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name),
+    if (letzte?.aus === null) return el("section", { class: kasten(konto) }, el("h3", {}, konto.name),
       el("p", { class: "laeuft", "data-f": "kessel-" + i, tabindex: "-1" }, "Gesetzt auf", el("span", {}, FELDER[letzte.feld].name), el("small", { "data-ab": letzte.ab }, wartet(letzte.ab))));
     const knoepfe = Object.entries(FELDER).map(([feld, f]) => {
-      const knopf = el("button", { type: "button", class: "team" + ({ rot: " f-rot", schwarz: " f-schwarz", zero: " f-gruen" }[feld] ?? ""), "data-f": `feld-${i}-${feld}`, "aria-label": `${f.name}: ${punkteText(f.punkte)}` },
-        f.name, el("span", {}, punkteText(f.punkte)));
+      const knopf = el("button", { type: "button", class: "team" + ({ rot: " f-rot", schwarz: " f-schwarz", zero: " f-gruen" }[feld] ?? ""), "data-f": `feld-${i}-${feld}`, "aria-label": `${f.name}: verteile ${n(f.verteilen)}` },
+        f.name, el("span", {}, "verteile " + schluckZahl(f.verteilen, runde.stufe)));
       knopf.onclick = () => {
         aendere(konto.name, { roulette: [...konto.roulette, { t: Date.now(), feld }], zuletzt: Date.now() });
         brummen(25);
@@ -991,7 +1016,7 @@ function wettenStarten() {
       };
       return knopf;
     });
-    return el("section", { class: "mannschaft wetter" }, el("h3", {}, konto.name),
+    return el("section", { class: kasten(konto) }, el("h3", {}, konto.name),
       ...(letzte ? [el("ul", { class: "ergebnis" }, el("li", letzte.aus ? { class: "gut" } : {},
         letzte.aus ? `Gewonnen: ${ansage(letzte.zahl)}. Verteile ${n(letzte.verteilen)}. +${punkteText(letzte.punkte)}.` : `Verloren: ${ansage(letzte.zahl)}. Trink ${n(letzte.trinken)}.`))] : []),
       el("div", { class: "stufen drei", role: "group", "aria-label": `Worauf setzt ${konto.name}?` }, ...knoepfe));
@@ -1010,7 +1035,7 @@ function wettenStarten() {
         : g.punkte ? `Zwei gleiche. +${punkteText(g.punkte)}.` : `Nichts. Trink ${n(g.trinken)}.`)] : []));
     $("a-drehen").disabled = !frei;
     $("a-frei").textContent = !wer ? "Erst oben einen Namen eintragen." : frei > 1 ? frei + " Drehs frei." : frei ? "Ein Dreh frei." : "Kein Dreh frei. Der nächste Becher bringt einen.";
-    $("a-regel").textContent = kartenText(`Drei gleiche bringen ${punkteText(automatGewinn([0, 0, 0]).punkte)}, drei Kronen ${automatGewinn([krone, krone, krone]).punkte}. Zwei gleiche bringen ${punkteText(automatGewinn([0, 0, 1]).punkte)}. Sonst heißt es {1} trinken.`, runde.stufe);
+    $("a-regel").textContent = kartenText(`Drei gleiche: verteile {${automatGewinn([0, 0, 0]).verteilen}}. Drei Kronen: {${automatGewinn([krone, krone, krone]).verteilen}}. Zwei gleiche: nichts zu trinken. Sonst trinkst du {1}.`, runde.stufe);
   }
   $("a-drehen").onclick = () => {
     const wer = spieler();
@@ -1089,14 +1114,17 @@ function wettenStarten() {
     $("b-frei").textContent = !wer ? "Erst oben einen Namen eintragen." : hand && !hand.fertig ? "" : frei > 1 ? frei + " Hände frei." : frei ? "Eine Hand frei." : "Keine Hand frei. Der nächste Becher bringt eine.";
     $("b-regel").textContent = "Gewonnen heißt Einsatz verteilen, verloren heißt Einsatz trinken. Zwei Asse gewinnen sofort. Sie zählen doppelt, 21 mit zwei Karten auch. Die Bank zieht bis 17.";
   }
-  $("c-wer").onchange = () => malen("#c-wer");
 
-  // --- Zwei Reiter: Wetten und Casino teilen sich Namen, Scans und Rangliste
+  // --- Zwei Bereiche, Wetten und Casino, mit einem Reiter pro Spiel. Sie teilen sich Namen, Scans und Rangliste.
+  const UNTER = { wetten: { treffer: "Treffer", naechster: "Nächster", sieger: "Sieger", rang: "Rang" }, casino: { roulette: "Roulette", automat: "Automat", karten: "17 und 4" } };
   let reiter = location.hash === "#casino" || (location.hash !== "#wetten" && lies("bierpong-reiter") === "casino") ? "casino" : "wetten";
-  function zeigeReiter(neu) {
+  const unter = Object.fromEntries(Object.entries(UNTER).map(([bereich, teile]) => [bereich, Object.hasOwn(teile, lies("bierpong-unter")?.[bereich]) ? lies("bierpong-unter")[bereich] : Object.keys(teile)[0]]));
+  function zeigeReiter(neu, teil = unter[neu]) {
     reiter = neu;
+    unter[reiter] = teil;
     merke("bierpong-reiter", reiter);
-    document.querySelectorAll("#wetten [data-reiter]").forEach(teil => teil.hidden = teil.dataset.reiter !== reiter);
+    merke("bierpong-unter", unter);
+    document.querySelectorAll("#wetten [data-reiter]").forEach(stueck => stueck.hidden = stueck.dataset.reiter !== reiter || stueck.dataset.unter !== unter[reiter]);
     document.querySelectorAll("#w-reiter button").forEach(knopf => knopf.setAttribute("aria-pressed", knopf.dataset.zu === reiter));
     $("w-titel").textContent = reiter === "casino" ? "Casino" : "Wettbüro";
     document.title = $("w-titel").textContent + " – Davids Bierpong";
@@ -1109,22 +1137,56 @@ function wettenStarten() {
     knopf.onclick = () => { einsatz = zahl; malen(`[data-f="einsatz-${zahl}"]`); };
     return knopf;
   }));
-  $("w-wer").onchange = () => malen("#w-wer");
 
   // Woran die Uhr merkt, dass sich etwas entschieden hat und neu gemalt werden muss
   const zustand = () => konten.map(k => standVon(k).liste.map(w => w.aus).join()).join("|");
   function malen(fokus) {
+    // Zeichnet die Seite von selbst neu (Nachricht, Uhr, Kessel kommt ins Bild), bleibt der Fokus auf dem Knopf, auf dem er war
+    const aktiv = document.activeElement;
+    if (!fokus && aktiv?.dataset.f && $("wetten").contains(aktiv)) fokus = `[data-f="${aktiv.dataset.f}"]`;
     const jetzt = Date.now(), alle = [...bekannt.values()], t = turnierStand(alle, jetzt)?.t ?? null, stand = wettStand(alle, jetzt);
     const sieg = name => stand.leute.find(l => l.wer === klein(name))?.sieg ?? 0;
     let jubel = false;
     spielJetzt = spielstand(alle, jetzt);
     planJetzt = t;
+    sortenJetzt = sortenTreffer(alle, jetzt);
+
+    // --- Namen und Reiter
+    // Die Namen dieses Handys als Pillen, der gewählte gilt in allen Reitern. Das Namensfeld steht da, bis der erste Name da ist, danach hinter dem Plus.
+    const meins = spieler();
+    $("w-namen").hidden = !konten.length;
+    const plus = el("button", { type: "button", class: "plus", "data-f": "name-plus", "aria-label": "Namen hinzufügen oder entfernen", "aria-expanded": formOffen }, "+");
+    plus.onclick = () => { formOffen = !formOffen; malen(formOffen ? "#w-name" : '[data-f="name-plus"]'); };
+    $("w-namen").replaceChildren(...konten.map((k, i) => {
+      const knopf = el("button", { type: "button", "data-f": "name-" + i, "aria-pressed": k === meins }, k.name, el("small", {}, punkteText(punkteVon(k) + sieg(k.name))));
+      knopf.onclick = () => { merke("bierpong-wer", wer = k.name); malen(`[data-f="name-${i}"]`); };
+      return knopf;
+    }), plus);
+    $("w-form").hidden = konten.length > 0 && !formOffen;
+    $("w-name-titel").textContent = konten.length ? "Noch jemand auf diesem Handy?" : "Wer wettet auf diesem Handy?";
+    $("w-weg").hidden = !meins;
+    $("w-weg").textContent = meins ? meins.name + " entfernen" : "";
+    $("w-weg").onclick = () => {
+      if (!confirm(`${meins.name} entfernen? Nicht eingetragene Punkte sind dann weg.`)) return;
+      setze(konten.filter(k => k.name !== meins.name));
+      formOffen = false;
+      malen(konten.length ? '[data-f="name-0"]' : "#w-name");
+    };
+    // Ein Reiter pro Spiel. Der Punkt am Reiter heißt: Hier läuft eine Wette des gewählten Namens.
+    const offen = !meins ? {} : {
+      treffer: standVon(meins).liste.at(-1)?.aus === null,
+      naechster: [naechsterVon(meins).liste.at(-1)].some(w => w && w.aus === null && !w.verfallen) || sorteVon(meins).liste.at(-1)?.aus === null,
+      sieger: !!t?.id && stand.wetten.some(w => w.wer === klein(meins.name) && w.plan === t.id && w.gewonnen === null),
+      roulette: rouletteVon(meins).liste.at(-1)?.aus === null,
+      karten: !!meins.karten.hand && !meins.karten.hand.fertig,
+    };
+    $("w-unter").replaceChildren(...Object.entries(UNTER[reiter]).map(([teil, name]) => {
+      const knopf = el("button", { type: "button", "data-f": "unter-" + teil, "aria-pressed": teil === unter[reiter], ...(offen[teil] && { class: "offen", "aria-label": name + ", Wette läuft" }) }, name);
+      knopf.onclick = () => { zeigeReiter(reiter, teil); malen(`[data-f="unter-${teil}"]`); };
+      return knopf;
+    }));
 
     // --- Treffer-Wette
-    // Das Namensfeld steht oben, bis der erste Name da ist. Danach rückt es zur Rangliste, die Spiele kommen zuerst.
-    const form = $("w-form"), davor = konten.length ? $("w-rang").closest("section") : document.querySelector("#wetten > header").nextElementSibling;
-    if (davor !== form && form.nextElementSibling !== davor) davor.before(form);
-    $("w-name-titel").textContent = konten.length ? "Noch jemand auf diesem Handy?" : "Wer wettet auf diesem Handy?";
     $("w-leer").hidden = konten.length > 0;
     $("w-konten").replaceChildren(...konten.map(kontoKasten));
     const letzter = Math.max(...treffer);
@@ -1151,13 +1213,20 @@ function wettenStarten() {
       gefeiert.add(platz);
     }
 
+    // --- Nächste Sorte
+    $("s-konten").replaceChildren(...konten.map(sorteKasten));
+    $("s-regel").textContent = konten.length ? kartenText(`Daneben heißt {${SORTE.trinken}} trinken.`, runde.stufe) : "Erst oben einen Namen eintragen.";
+    for (const k of konten) for (const w of sorteVon(k).liste) if (w.aus) {
+      const platz = k.name + "|sorte|" + w.t;
+      jubel ||= !gefeiert.has(platz) && jetzt - wach > 4000;
+      gefeiert.add(platz);
+    }
+
     // --- Casino
     $("c-konten").replaceChildren(...konten.map(casinoKasten));
     $("c-regel").textContent = kartenText("Daneben heißt {1} trinken.", runde.stufe); // was ein Feld bringt, steht auf seinem Knopf
     kesselMalen();
     const spielt = spieler();
-    $("c-wer").replaceChildren(...konten.map(k => { const wahl = el("option", {}, k.name); wahl.selected = k === spielt; return wahl; }));
-    $("c-wer-zeile").hidden = reiter !== "casino" || konten.length < 2;
     automatMalen(spielt);
     kartenMalen(spielt);
     for (const k of konten) for (const w of rouletteVon(k).liste) if (w.aus) {
@@ -1168,9 +1237,7 @@ function wettenStarten() {
     enthuellt = false;
 
     // --- Siegerwette: die offenen Spiele des geteilten Turnierplans
-    const wer = konten.find(k => k.name === $("w-wer").value) ?? konten[0];
-    $("w-wer").replaceChildren(...konten.map(k => { const wahl = el("option", {}, k.name); wahl.selected = k === wer; return wahl; }));
-    $("w-wer-zeile").hidden = konten.length < 2;
+    const setzer = spieler();
     [...$("w-einsatz").children].forEach((knopf, i) => knopf.setAttribute("aria-pressed", i + 1 === einsatz));
     const kaesten = [];
     let offene = 0;
@@ -1184,17 +1251,17 @@ function wettenStarten() {
         continue;
       }
       offene++;
-      const gewaehlt = [a, b].includes(auswahl[spiel]) ? auswahl[spiel] : null, darf = wer && !wetten.some(w => w.wer === klein(wer.name));
+      const gewaehlt = [a, b].includes(auswahl[spiel]) ? auswahl[spiel] : null, darf = setzer && !wetten.some(w => w.wer === klein(setzer.name));
       const toreHier = spielJetzt.stand.get(`${t.id}|${spiel}`) ?? [0, 0];
       const teamKnopf = (name, i) => {
         const [kopf, mitglieder] = teamTeile(name), f = `team-${spiel}-${i}`, fach = siegQuote(toreHier[i] - toreHier[1 - i]); // die Quote von jetzt: Rückstand bringt mehr, Vorsprung weniger
-        const knopf = el("button", { type: "button", class: "team", "data-f": f, "aria-pressed": name === gewaehlt }, kopf, ...(mitglieder ? [" ", el("span", {}, mitglieder)] : []), ...(fach !== 1 ? [" ", el("span", { class: "quote" }, `Gewinn zählt ${quote(fach)}`)] : []));
+        const knopf = el("button", { type: "button", class: "team", "data-f": f, "aria-pressed": name === gewaehlt }, kopf, ...(mitglieder ? [" ", el("span", {}, mitglieder)] : []), " ", el("span", { class: "quote" }, `verteile ${schluecke(Math.ceil(einsatz * fach))}${fach !== 1 ? `, zählt ${quote(fach)}` : ""}`));
         knopf.onclick = () => { auswahl[spiel] = name; malen(`[data-f="${f}"]`); };
         return knopf;
       };
       const setzen = el("button", { type: "button", class: "knopf", "data-f": "setzen-" + spiel }, gewaehlt ? `${schluecke(einsatz)} auf ${teamTeile(gewaehlt)[0]} setzen` : "Erst ein Team antippen");
       setzen.disabled = !gewaehlt || beschaeftigt;
-      setzen.onclick = () => senden({ art: "wette", name: wer.name, wurf: punkteVon(wer), wette: { plan: t.id, spiel, team: gewaehlt, einsatz } }, "w-status");
+      setzen.onclick = () => senden({ art: "wette", name: setzer.name, wurf: punkteVon(setzer), wette: { plan: t.id, spiel, team: gewaehlt, einsatz } }, "w-status");
       kaesten.push(el("section", { class: "wettspiel" }, el("h3", {}, rundenName(r, runden)),
         ...(darf ? [el("div", { class: "spiel", role: "group", "aria-label": "Auf wen setzt du?" }, teamKnopf(a, 0), teamKnopf(b, 1)), setzen] : [el("p", {}, `${teamTeile(a)[0]} gegen ${teamTeile(b)[0]}`)]),
         el("ul", { class: "wettliste" }, ...wetten.map(w => el("li", {}, `${w.name}: ${schluecke(w.einsatz)} auf ${teamTeile(w.team)[0]}${w.fach !== 1 ? `, zählt ${quote(w.fach)}` : ""}`)))));
@@ -1229,7 +1296,7 @@ function wettenStarten() {
     if (document.visibilityState !== "visible") return;
     if (zustand() !== bild) return malen();
     for (const anzeige of document.querySelectorAll("#w-konten [data-bis]")) anzeige.textContent = uhr({ ab: Number(anzeige.dataset.ab), bis: Number(anzeige.dataset.bis) }, Date.now());
-    for (const anzeige of document.querySelectorAll("#c-konten [data-ab], #n-konten [data-ab]")) anzeige.textContent = wartet(Number(anzeige.dataset.ab));
+    for (const anzeige of document.querySelectorAll("#c-konten [data-ab], #n-konten [data-ab], #s-konten [data-ab]")) anzeige.textContent = wartet(Number(anzeige.dataset.ab));
   }, 1000);
 
   // Der Kessel dreht für eine Wette erst, wenn er im Bild ist, auch wenn die Zahl längst feststeht (kesselSchritt in logik.js)
@@ -1245,7 +1312,7 @@ function wettenStarten() {
     if (!live) $("c-rad").scrollIntoView({ block: "nearest", behavior: "smooth" }); // die eigene Drehung soll niemand verpassen
     setTimeout(() => { zeigen(dreht); dreht = 0; enthuellt = true; kesselWeiter(0, true); malen(); }, DREH_MS + 30);
   }
-  new IntersectionObserver(([kessel]) => { kesselImBild = kessel.isIntersecting; if (kesselImBild) { kesselWeiter(); malen(); } }).observe($("c-titel").closest("section"));
+  new IntersectionObserver(([kessel]) => { kesselImBild = kessel.isIntersecting; if (kesselImBild) { kesselWeiter(); malen(); } }).observe($("c-rad").closest("section"));
   function aufnehmen(nachrichten) {
     let neu = false, frisch = 0;
     for (const n of nachrichten) {
@@ -1284,7 +1351,6 @@ function wettenStarten() {
   }
   $("w-melden").onclick = async () => {
     for (const k of konten) { const punkte = punkteVon(k); if (k.gemeldet !== punkte && !await senden({ art: "wette", name: k.name, wurf: punkte }, "w-melde-status")) return; }
-    $("w-rang-titel").scrollIntoView({ block: "start", behavior: ruhig ? "auto" : "smooth" });
   };
 
   $("w-form").onsubmit = e => {
@@ -1299,6 +1365,8 @@ function wettenStarten() {
     const wurf = wettStand([...bekannt.values()], Date.now()).leute.find(l => l.wer === klein(name))?.wurf;
     setze([...konten, neuesKonto(name, Date.now(), wurf ?? 0, wurf ?? -1)]);
     $("w-name").value = "";
+    merke("bierpong-wer", wer = name);
+    formOffen = false;
     malen();
   };
 

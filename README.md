@@ -47,7 +47,11 @@ Jede Runde spielt in ihrer eigenen Lobby. Teams, Turnierplan, Wetten und Härteg
 
 ## Wettbüro und Casino
 
-Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht werfen. Die Seite hat zwei Reiter: „Wetten“ mit Treffer-Wette, Nächster Treffer und Siegerwette, „Casino“ mit Roulette, Automat und 17 und 4. Namen, Scans und Rangliste gelten für beide. Ein Handy reicht für mehrere Leute: Jeder trägt seinen Namen ein, bis zu acht pro Handy. Welcher Reiter zuletzt offen war, merkt sich das Handy (`bierpong-reiter`), `?p=wetten#casino` öffnet direkt das Casino.
+Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht werfen. Die Seite hat zwei Bereiche, darunter ein Reiter pro Spiel: „Wetten“ mit Treffer, Nächster, Sieger und Rang, „Casino“ mit Roulette, Automat und 17 und 4. Zu sehen ist immer ein Spiel. Welche Reiter zuletzt offen waren, merkt sich das Handy (`bierpong-reiter`, `bierpong-unter`), `?p=wetten#casino` öffnet direkt das Casino.
+
+**Namen.** Ein Handy reicht für mehrere Leute, bis zu acht Namen pro Handy. Sie stehen oben als Pillen mit ihren Punkten. Der angetippte Name gilt in allen Reitern: Seine Knöpfe sind zu sehen, die anderen Namen stehen mit ihrer laufenden Wette oder ihrem letzten Ergebnis als Zeile darunter. Das Plus öffnet das Namensfeld und „entfernen“ für den gewählten Namen. Ein oranger Punkt am Reiter heißt: Hier läuft eine Wette des gewählten Namens.
+
+**Schlücke auf den Knöpfen.** Es geht ums Trinken, die Punkte zählen nur für den Wettkönig. Deshalb steht auf jedem Knopf, wie viele Schlücke der Gewinn verteilt („verteile 3“), umgerechnet auf den Härtegrad der Runde (`schluckZahl` in `logik.js`). Die Punkte stehen im Ergebnis und an den Namen.
 
 **Treffer-Wette.** Fällt in den nächsten Minuten ein Becher? Ein Tipp setzt die Wette, danach tippt niemand mehr etwas an:
 
@@ -69,17 +73,15 @@ Unter „Wetten“ in der Leiste (`?p=wetten`) spielen alle, die gerade nicht we
 
 **17 und 4.** Gegen die Bank, Einsatz 1 bis 3 Schlücke. Wer näher an 21 ist, gewinnt: Einsatz verteilen und doppelt so viele Punkte, sonst Einsatz trinken. Zwei Asse gewinnen sofort, auch gegen 21 der Bank. Sie und 21 mit zwei Karten zählen doppelt, die Bank zieht bis 17 (`HAND_ZAHLT` in `logik.js`). Hände gibt es wie Drehs: eine geschenkt, eine pro gescanntem Becher. Ohne diese Grenze könnte sich jemand die Rangliste am Handy erspielen. Die offene Hand liegt im Konto und übersteht ein Neuladen.
 
-Wer am Automaten und bei 17 und 4 spielt, wählt bei mehreren Namen unter „Wer spielt?“.
-
 **Spielstand.** Jeder Becher-Sticker kennt seine Tischseite. Wird ein Hopfen-Becher gescannt, hat das Team auf der Malz-Seite getroffen, und umgekehrt. Daraus zählt jedes Handy die Treffer des laufenden Spiels: Sie stehen im Turnierplan am Spiel und im Wettbüro über „Nächster Treffer“. Dafür muss ein Turnierplan laufen, und es zählen nur Sticker mit Tischseite.
 
 **Nächster Treffer.** Ein Tipp darauf, welches Team als Nächstes trifft. Der nächste gescannte Becher mit Tischseite entscheidet, frühestens 7 Sekunden nach dem Tipp. Richtig: 2 Punkte, einen Schluck verteilen. Falsch: einen Schluck trinken. Wer auf das Team setzt, das gerade hinten liegt, bekommt das Doppelte. Endet das Spiel vorher, verfällt der Tipp. Die Tipps liegen nur auf dem Handy, die Werte stehen als `NAECHSTER` in `logik.js`.
 
-**Sorte im Scan.** Jeder gemeldete Scan trägt auch die Sorte des Bechers (`k` in der Nachricht `treffer`). Darauf baut die Wette auf die nächste Sorte: `sorteStand` und `SORTE` in `logik.js`, Punkte nach Seltenheit im Dreieck (Schluck 2, Trickshot 3, Duell 5, Königsbecher 10). Die Regel ist getestet, im Wettbüro gibt es dafür noch keine Knöpfe.
+**Nächste Sorte.** Im selben Reiter: ein Tipp darauf, welche Sorte als Nächstes fällt. Jeder gemeldete Scan trägt die Sorte des Bechers (`k` in der Nachricht `treffer`), der nächste Becher mit Sorte entscheidet, frühestens 7 Sekunden nach dem Tipp. Ein Turnierplan ist dafür nicht nötig. Je seltener die Sorte im Dreieck, desto mehr gibt es: Schluck 1 Schluck verteilen und 2 Punkte, Trickshot 2 und 3, Duell 3 und 5, Königsbecher 5 und 10. Daneben heißt einen Schluck trinken (`SORTE` und `sorteStand` in `logik.js`). Die Tipps liegen nur auf dem Handy.
 
 **Siegerwette.** Wer einen Namen eingetragen hat, setzt 1 bis 5 Schlücke auf ein Team in einem offenen Spiel des Turnierplans. Pro Name und Spiel zählt die erste Wette. Tippt der Spielleiter im Turnierplan den Sieger an, rechnet jedes Handy von selbst ab: Verlierer trinken ihren Einsatz, Gewinner verteilen ihn und bekommen doppelt so viele Punkte. Der Spielstand beim Setzen bestimmt die Quote (`siegQuote` in `logik.js`): Liegt das Team zwei Treffer vorn, zählt der Gewinn halb, bei zwei Treffern Rückstand doppelt, bei vier dreifach. Wer verliert, trinkt immer den ganzen Einsatz. Jeder Turnierplan trägt dafür eine zufällige Kennung, damit ein neues Turnier keine alten Wetten erbt.
 
-**Wettkönig.** Die Rangliste zählt die Punkte aus Treffer-Wette, Nächster Treffer, Casino und Siegerwette. Die Punkte aus Treffer-Wette, Nächster Treffer und Casino trägt jeder mit „Punkte für alle eintragen“ ein, mit jeder Siegerwette gehen sie automatisch mit.
+**Wettkönig.** Die Rangliste im Reiter „Rang“ zählt die Punkte aus Treffer-Wette, Nächster Treffer, Nächste Sorte, Casino und Siegerwette. Die Punkte aus allem außer der Siegerwette trägt jeder mit „Punkte für alle eintragen“ ein, mit jeder Siegerwette gehen sie automatisch mit.
 
 Grenzen:
 
